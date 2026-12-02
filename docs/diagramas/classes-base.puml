@@ -1,0 +1,115 @@
+@startuml classes-base
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+hide empty members
+title Classes genéricas (independentes do tema)
+
+package "comum" {
+  class CrudOperation <<record>> {
+    entity : String
+    operation : OperationType
+    source : Source
+    entityId : String
+    data : String
+    timestamp : Instant
+    + {static} create(...)
+    + {static} update(...)
+    + {static} delete(...)
+  }
+  enum OperationType {
+    CREATE
+    UPDATE
+    DELETE
+  }
+  enum Source {
+    BD1
+    BD2
+    + oposta() : Source
+  }
+  class CrudOperationCodec {
+    + {static} toJson(op) : String
+    + {static} fromJson(json) : CrudOperation
+  }
+  interface Publisher {
+    + publishOperation(op) : long
+  }
+  class RedisPublisher
+}
+
+package "desktop" {
+  abstract class EntidadeBase {
+    id : String <<UUID>>
+    criadoEm : Instant
+    atualizadoEm : Instant
+    versao : long
+  }
+  class "Repositorio<T extends EntidadeBase>" as Repositorio {
+    + inserir(T) : T
+    + atualizar(T) : T
+    + buscarPorId(id) : Optional<T>
+    + listarTodos() : List<T>
+    + remover(id) : boolean
+    + dao() : Dao<T, String>
+  }
+  interface "OuvintePersistencia<T>" as Ouvinte {
+    + aoGravar(OperationType, T)
+  }
+  class BancoDeDados {
+    + repositorio(Class<T>) : Repositorio<T>
+    + emTransacao(Callable<R>) : R
+  }
+  class InstantPersister
+}
+
+package "api" {
+  abstract class DocumentoBase {
+    id : String <<UUID>>
+    versao : Long
+    criadoEm : Instant
+    atualizadoEm : Instant
+  }
+  class "ServicoCrud<T extends DocumentoBase>" as ServicoCrud {
+    + criar(T) : T
+    + buscar(id) : T
+    + atualizar(id, T) : T
+    + remover(id)
+  }
+  abstract class "ControladorCrud<T>" as ControladorCrud
+  class TratadorDeErros
+  class GeradorDeId
+}
+
+package "integrador" {
+  class RedisListenerServer {
+    + start()
+    + close()
+  }
+  interface ProcessadorDeOperacao {
+    + processar(CrudOperation)
+  }
+  class ProcessadorDeLog
+}
+
+CrudOperation --> OperationType
+CrudOperation --> Source
+CrudOperationCodec ..> CrudOperation
+RedisPublisher .up.|> Publisher
+RedisPublisher ..> CrudOperationCodec
+
+BancoDeDados "1" *-- "0..*" Repositorio : cria
+Repositorio "1" o-- "0..*" Ouvinte : avisa
+Repositorio ..> EntidadeBase
+EntidadeBase ..> InstantPersister : datas
+Ouvinte ..> OperationType
+
+ControladorCrud --> ServicoCrud
+ServicoCrud ..> DocumentoBase
+GeradorDeId ..> DocumentoBase : gera UUID
+TratadorDeErros ..> ControladorCrud : trata erros de
+
+RedisListenerServer --> ProcessadorDeOperacao
+ProcessadorDeLog .up.|> ProcessadorDeOperacao
+RedisListenerServer ..> CrudOperationCodec
+@enduml

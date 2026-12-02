@@ -1,0 +1,48 @@
+@startuml sequencia-integracao
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign left
+title Integração: inserção na aplicação desktop replicada no MongoDB
+
+actor "Usuário" as usuario
+participant "Controller\n(JavaFX)" as controller
+participant "Repositorio<T>" as repositorio
+database "SQLite\n(BD1)" as sqlite
+participant "OuvintePersistencia" as ouvinte
+participant "RedisPublisher" as publisher
+queue "Redis\ncrud-channel" as redis
+participant "RedisListenerServer" as listener
+participant "Processador\nBD1 -> BD2" as processador
+database "MongoDB\n(BD2)" as mongodb
+
+usuario -> controller : salvar
+controller -> repositorio : inserir(entidade)
+repositorio -> repositorio : gera UUID, criadoEm, atualizadoEm
+repositorio -> sqlite : INSERT
+sqlite --> repositorio : 1 linha
+repositorio -> ouvinte : aoGravar(CREATE, entidade)
+ouvinte -> publisher : publishOperation(CrudOperation)
+publisher -> redis : PUBLISH crud-channel {json}
+redis --> publisher : nº de assinantes
+repositorio --> controller : entidade
+controller --> usuario : atualiza a tela
+
+redis -> listener : message(json)
+listener -> listener : CrudOperationCodec.fromJson\n(valida os campos)
+alt mensagem inválida
+  listener -> listener : descarta e conta como rejeitada
+else mensagem válida
+  listener -> processador : processar(operacao)
+  processador -> processador : destino = source.oposta() = BD2
+  processador -> mongodb : insert com _id = entityId
+  mongodb --> processador : ok
+end
+
+note over processador, mongodb
+  Etapa 2. Etapa 1: o ProcessadorDeLog
+  só registra a operação no log.
+  A gravação feita pelo integrador não pode
+  gerar nova publicação (eco): o campo
+  source identifica a origem.
+end note
+@enduml

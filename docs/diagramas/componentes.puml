@@ -1,0 +1,62 @@
+@startuml componentes
+!pragma layout smetana
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam linetype ortho
+title Arquitetura do sistema - diagrama de componentes
+
+actor "Usuário interno" as usuario
+actor "Cliente HTTP" as cliente
+
+package "desktop (JavaFX + ORMLite)" {
+  [View\n(FXML)] as view
+  [Controller] as controller
+  [Repositorio<T>] as repositorio
+}
+database "SQLite\n(BD1)" as sqlite
+
+package "api (Spring Boot)" {
+  [ControladorCrud<T>\n(REST)] as rest
+  [ServicoCrud<T>] as servico
+  [MongoRepository<T>\n(Spring Data)] as mongorepo
+}
+database "MongoDB\n(BD2)" as mongodb
+
+package "comum" {
+  [CrudOperation\n+ CrudOperationCodec] as contrato
+  [RedisPublisher] as publisher
+}
+
+queue "Redis\ncanal crud-channel" as redis
+
+package "integrador" {
+  [RedisListenerServer] as listener
+  [ProcessadorDeOperacao] as processador
+}
+
+usuario --> view
+view --> controller
+controller --> repositorio
+repositorio --> sqlite : JDBC
+
+cliente --> rest : HTTP/JSON
+rest --> servico
+servico --> mongorepo
+mongorepo --> mongodb : driver MongoDB
+
+repositorio ..> publisher : OuvintePersistencia\n(etapa 2)
+servico ..> publisher : (etapa 2)
+publisher --> redis : PUBLISH
+publisher ..> contrato : serializa
+redis --> listener : SUBSCRIBE
+listener ..> contrato : valida
+listener --> processador
+processador ..> sqlite : aplica (etapa 2)
+processador ..> mongodb : aplica (etapa 2)
+
+legend right
+  linha cheia: implementado na etapa 1
+  linha tracejada: dependência de contrato ou etapa 2
+endlegend
+@enduml
