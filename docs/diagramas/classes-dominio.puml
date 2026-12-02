@@ -1,0 +1,160 @@
+@startuml classes-dominio
+!pragma layout smetana
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam nodesep 60
+skinparam ranksep 70
+hide empty members
+title AstroTrace - diagrama de classes do domínio (etapa 1)
+
+abstract class "EntidadeBase / DocumentoBase" as Base <<herdada por todas>> {
+  id : UUID
+  criadoEm : Instant
+  atualizadoEm : Instant
+  versao : long
+}
+
+class Pesquisador {
+  nome : String
+  email : String <<único, minúsculas>>
+  instituicao : String
+  area : AreaDePesquisa
+}
+
+class Estacao {
+  codigo : String <<único, maiúsculas>>
+  nome : String
+  latitude : double
+  longitude : double
+  altitudeM : Double [0..1]
+  tipo : TipoEstacao
+  ativa : boolean
+}
+
+class Evento {
+  codigo : String <<único, maiúsculas>>
+  classificacao : ClassificacaoEvento
+  status : StatusEvento
+  inicio : Instant
+  fim : Instant [0..1]
+  latitudeEstimada : Double [0..1]
+  longitudeEstimada : Double [0..1]
+  magnitudePico : Double [0..1]
+  --
+  fim >= inicio
+}
+
+abstract class Observacao {
+  tipo : TipoObservacao
+  ocorridaEm : Instant
+  latitude : double
+  longitude : double
+  descricao : String [0..1]
+}
+
+class ObservacaoVisual {
+  observador : String <<apelido público>>
+  magnitudeEstimada : Double [0..1]
+  cor : String [0..1]
+  duracaoSegundos : Double [0..1]
+}
+
+class ObservacaoCamera {
+  urlVideo : String <<http/https>>
+  quadros : Integer [0..1]
+  fps : Double [0..1]
+}
+
+class Investigacao {
+  titulo : String
+  status : StatusInvestigacao
+  abertaEm : Instant
+  --
+  exatamente um LIDER
+}
+
+class Participacao <<classe de associação>> {
+  papel : PapelNaInvestigacao
+}
+
+class Laudo {
+  conclusao : String
+  classificacaoFinal : ClassificacaoEvento
+  confianca : double <<0 a 1>>
+  emitidoEm : Instant
+}
+
+enum AreaDePesquisa {
+  METEOROS
+  DETRITOS_ESPACIAIS
+  ATMOSFERA
+  INSTRUMENTACAO
+}
+enum TipoEstacao {
+  CAMERA_ALL_SKY
+  CAMERA_CAMPO_ESTREITO
+}
+enum ClassificacaoEvento {
+  METEORO
+  BOLIDO
+  REENTRADA
+  NAO_IDENTIFICADO
+}
+enum StatusEvento {
+  ABERTO
+  CONFIRMADO
+  DESCARTADO
+}
+enum TipoObservacao {
+  VISUAL
+  CAMERA
+}
+enum StatusInvestigacao {
+  EM_ANDAMENTO
+  CONCLUIDA
+}
+enum PapelNaInvestigacao {
+  LIDER
+  ANALISTA
+}
+
+Observacao <|-- ObservacaoVisual
+Observacao <|-- ObservacaoCamera
+
+Evento "0..1" -- "0..*" Observacao : agrupa >
+Estacao "1" -- "0..*" ObservacaoCamera : registra >
+Evento "1" -- "0..*" Investigacao : é investigado em >
+Investigacao "1" *-- "0..1" Laudo : conclui com >
+Pesquisador "1..*" -- "0..*" Investigacao : participa de >
+(Pesquisador, Investigacao) .. Participacao
+
+note top of Base
+  Mesmo UUID nos dois bancos (D1).
+  Desktop: EntidadeBase (ORMLite + SQLite).
+  API: DocumentoBase (Spring Data + MongoDB).
+end note
+
+note bottom of ObservacaoCamera
+  <b>SQLite:</b> uma tabela "observacao" com o
+  discriminador "tipo", colunas anuláveis e CHECK
+  por tipo (classe única no desktop).
+  <b>MongoDB:</b> coleção polimórfica "observacoes",
+  com "tipo" no JSON e GeoJSON + 2dsphere.
+end note
+
+note right of Laudo
+  <b>SQLite:</b> tabela "laudo", investigacao_id UNIQUE
+  (1:1), ON DELETE CASCADE.
+  <b>MongoDB:</b> embutido em investigacoes.laudo,
+  mantendo o UUID em laudo.id.
+end note
+
+note bottom of Participacao
+  <b>SQLite:</b> tabela "participacao" com índice único
+  (investigacao_id, pesquisador_id) e índice parcial
+  único para um só LIDER por investigação.
+  <b>MongoDB:</b> lista embutida investigacoes.participantes
+  [{id, pesquisadorId, papel}].
+end note
+@enduml
