@@ -1,5 +1,6 @@
 package br.ufg.inf.spd.desktop;
 
+import br.ufg.inf.spd.desktop.modelo.EsquemaDominio;
 import br.ufg.inf.spd.desktop.persistencia.BancoDeDados;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -36,6 +37,7 @@ public class App extends Application {
     @Override
     public void init() {
         banco = BancoDeDados.emArquivo(Path.of(System.getProperty("spd.db", ARQUIVO_PADRAO)));
+        EsquemaDominio.inicializar(banco);
     }
 
     @Override
