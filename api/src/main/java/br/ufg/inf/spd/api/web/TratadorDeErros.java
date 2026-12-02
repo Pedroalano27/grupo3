@@ -1,6 +1,8 @@
 package br.ufg.inf.spd.api.web;
 
+import br.ufg.inf.spd.api.servico.RecursoEmUsoException;
 import br.ufg.inf.spd.api.servico.RecursoNaoEncontradoException;
+import br.ufg.inf.spd.api.servico.ReferenciaInexistenteException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -28,6 +30,8 @@ import java.util.Map;
  *   <li>{@link RecursoNaoEncontradoException}: 404;</li>
  *   <li>{@link OptimisticLockingFailureException}: 409, versão desatualizada;</li>
  *   <li>{@link DuplicateKeyException}: 409, id ou campo único repetido;</li>
+ *   <li>{@link RecursoEmUsoException}: 409, remoção de documento ainda referenciado;</li>
+ *   <li>{@link ReferenciaInexistenteException}: 422, referência a documento que não existe;</li>
  *   <li>falha de Bean Validation: 400, com o campo {@code erros} listando cada campo inválido.</li>
  * </ul>
  */
@@ -78,6 +82,36 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Já existe um recurso com este identificador ou valor único.");
         problema.setTitle("Recurso já existe");
+        return problema;
+    }
+
+    /**
+     * Remoção recusada porque outros documentos apontam para este.
+     *
+     * @param e exceção lançada pelo serviço
+     * @return problema com status 409
+     */
+    @ExceptionHandler(RecursoEmUsoException.class)
+    public ProblemDetail recursoEmUso(RecursoEmUsoException e) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problema.setTitle("Recurso em uso");
+        problema.setProperty("recurso", e.getRecurso());
+        problema.setProperty("id", e.getId());
+        return problema;
+    }
+
+    /**
+     * Gravação com referência a um documento que não existe.
+     *
+     * @param e exceção lançada pelo serviço
+     * @return problema com status 422
+     */
+    @ExceptionHandler(ReferenciaInexistenteException.class)
+    public ProblemDetail referenciaInexistente(ReferenciaInexistenteException e) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, e.getMessage());
+        problema.setTitle("Referência inválida");
+        problema.setProperty("campo", e.getCampo());
+        problema.setProperty("id", e.getId());
         return problema;
     }
 

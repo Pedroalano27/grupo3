@@ -29,6 +29,17 @@ import java.util.Objects;
  *       alterações concorrentes.</li>
  * </ul>
  *
+ * <p>Três ganchos permitem às subclasses acrescentar regras sem reescrever o CRUD:</p>
+ * <ul>
+ *   <li>{@link #validarReferencias}: antes de criar ou atualizar, conferir se os ids
+ *       referenciados existem (lançar {@link ReferenciaInexistenteException}, 422);</li>
+ *   <li>{@link #prepararAtualizacao}: antes de atualizar, copiar do documento gravado o que o
+ *       corpo do {@code PUT} não pode alterar, como uma parte embutida que tem endpoint
+ *       próprio;</li>
+ *   <li>{@link #verificarRemocao}: antes de remover, recusar se outros documentos apontam
+ *       para este (lançar {@link RecursoEmUsoException}, 409).</li>
+ * </ul>
+ *
  * @param <T> tipo do documento
  */
 public class ServicoCrud<T extends DocumentoBase> {
@@ -81,6 +92,7 @@ public class ServicoCrud<T extends DocumentoBase> {
         documento.setVersao(null);
         documento.setCriadoEm(null);
         documento.setAtualizadoEm(null);
+        validarReferencias(documento);
         return repositorio.insert(documento);
     }
 
@@ -102,6 +114,8 @@ public class ServicoCrud<T extends DocumentoBase> {
         if (documento.getVersao() == null) {
             documento.setVersao(atual.getVersao());
         }
+        prepararAtualizacao(atual, documento);
+        validarReferencias(documento);
         return repositorio.save(documento);
     }
 
@@ -115,7 +129,37 @@ public class ServicoCrud<T extends DocumentoBase> {
         if (!repositorio.existsById(id)) {
             throw new RecursoNaoEncontradoException(nomeRecurso, id);
         }
+        verificarRemocao(id);
         repositorio.deleteById(id);
+    }
+
+    /**
+     * Gancho chamado antes de criar e de atualizar. A implementação padrão não faz nada.
+     *
+     * @param documento documento que será gravado
+     * @throws ReferenciaInexistenteException se a subclasse encontrar uma referência inválida
+     */
+    protected void validarReferencias(T documento) {
+    }
+
+    /**
+     * Gancho chamado ao atualizar, depois de copiar {@code id}, {@code criadoEm} e
+     * {@code versao}. A implementação padrão não faz nada.
+     *
+     * @param atual documento como está gravado
+     * @param novo  documento que vai substituí-lo; pode ser alterado aqui
+     */
+    protected void prepararAtualizacao(T atual, T novo) {
+    }
+
+    /**
+     * Gancho chamado antes de remover um documento que existe. A implementação padrão não
+     * faz nada.
+     *
+     * @param id UUID do documento
+     * @throws RecursoEmUsoException se a subclasse encontrar documentos que apontam para ele
+     */
+    protected void verificarRemocao(String id) {
     }
 
     /**
