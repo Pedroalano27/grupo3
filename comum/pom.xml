@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Modulo comum: contrato das mensagens trocadas pelo Redis (CrudOperation) e o publicador.
+  E usado pela aplicacao desktop, pela API e pelo integrador, para que os tres
+  serializem e leiam exatamente o mesmo JSON.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>br.ufg.inf.spd</groupId>
+        <artifactId>spd-projeto</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>spd-comum</artifactId>
+    <name>SPD - Comum (contrato de integracao)</name>
+
+    <dependencies>
+        <!-- Cliente Redis usado no tutorial do integrador -->
+        <dependency>
+            <groupId>io.lettuce</groupId>
+            <artifactId>lettuce-core</artifactId>
+        </dependency>
+        <!-- Serializacao JSON das mensagens, como no tutorial -->
+        <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+    </dependencies>
+</project>

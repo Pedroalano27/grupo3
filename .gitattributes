@@ -1,0 +1,13 @@
+# Fim de linha LF no repositorio para todo texto; os scripts do Windows ficam com CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.jar binary
+*.db binary
+*.pdf binary
+*.docx binary
