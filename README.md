@@ -1,9 +1,11 @@
-# grupo3: Projeto Final de Software para Persistência de Dados
+# grupo3 — AstroTrace
 
-> **Tema: a definir.** O repositório já tem a parte do projeto que não depende do tema:
-> build, estrutura dos três sistemas, classes genéricas de persistência, contrato de
-> integração, testes, CI e documentação. As entidades do domínio entram quando o tema for
-> escolhido (veja [Como adicionar uma entidade](CONTRIBUTING.md#como-adicionar-uma-entidade)).
+> **Tema: AstroTrace**, registro e investigação de meteoros, bólidos e reentradas de
+> detritos espaciais. Estações de câmera e cidadãos enviam observações pela API. No
+> laboratório, pesquisadores agrupam as observações em eventos, abrem investigações e emitem
+> laudos pelo desktop. Modelo de domínio:
+> [diagrama de classes](docs/diagramas/classes-dominio.svg); decisões de modelagem:
+> [docs/decisoes.md](docs/decisoes.md).
 
 O sistema mantém as mesmas entidades em dois bancos de dados de modelos diferentes e os
 sincroniza por mensagens:

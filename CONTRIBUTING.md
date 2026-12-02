@@ -85,6 +85,16 @@ imoveis.inserir(new Imovel(...));
 Modelos prontos para copiar: `CategoriaTeste` e `ItemTeste` em
 `desktop/src/test/java/.../persistencia` (relação 1:N com chave estrangeira).
 
+Cuidados no desktop:
+
+- **`columnDefinition`.** Quando um campo tem `columnDefinition`, o ORMLite ignora `canBeNull`,
+  `unique` e `width`. Escreva `NOT NULL`, `UNIQUE`, `CHECK` e `REFERENCES` dentro do próprio
+  `columnDefinition`, sem o nome da coluna ([D10](docs/decisoes.md)).
+- **Entidade nova do domínio.** Ela entra na lista `EsquemaDominio.ENTIDADES`, depois das
+  tabelas que referencia.
+- **Modelo mudou.** O ORMLite cria tabelas, mas não altera colunas. Apague
+  `desktop/spd-desktop.db` antes de abrir o desktop de novo.
+
 ### Na API (Spring Data MongoDB)
 
 Quatro arquivos, todos curtos. Modelos em `api/src/test/java/.../exemplo`:

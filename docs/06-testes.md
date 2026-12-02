@@ -44,6 +44,7 @@ Princípios:
 | `CrudOperationTest` | fábricas `create`/`update`/`delete`; validação de cada campo obrigatório; igualdade por valor; `Source.oposta()` |
 | `CrudOperationCodecTest` | ida e volta JSON; formato dos campos (enums por nome, data ISO-8601); campos extras ignorados; 10 tipos de mensagem inválida; `data` com `Instant` |
 | `RedisConfigTest` | prioridade propriedade > variável de ambiente > padrão |
+| `NormalizacaoTest` | e-mail em minúsculas e código em maiúsculas, sem espaços nas pontas e sem depender do idioma do sistema |
 
 ### desktop
 
@@ -53,16 +54,19 @@ Princípios:
 | `BancoDeDadosTest` | `foreign_keys` ligado; diagnóstico; cache de repositórios; persistência em arquivo com espaço no caminho; transação confirmada, desfeita com exceção original e com exceção verificada; URL inválida |
 | `InstantPersisterTest` | formato fixo em UTC; leitura com e sem fração; ordem do texto igual à cronológica |
 | `EntidadeBaseTest` | igualdade por classe e id; `toString` |
+| `EsquemaDominioTest` | as 7 tabelas e os índices extras; `inicializar` repetido; tabela filha sem a mãe falha ("no such table"); `NOT NULL`, `UNIQUE` e `CHECK` escritos no `columnDefinition` (e-mail, latitude, período e posição do evento, campos por tipo e URL da observação, confiança e laudo único, participação repetida, segundo LÍDER); `RESTRICT` entre agregados; `CASCADE` da investigação para laudo e participações |
 
 ### api
 
 | Classe | O que verifica |
 |---|---|
-| `ServicoCrudTest` | `criar` usa `insert` e descarta versão e datas do cliente; `atualizar` preserva `criadoEm` e respeita a versão enviada; 404 em buscar, atualizar e remover inexistentes |
+| `ServicoCrudTest` | `criar` usa `insert` e descarta versão e datas do cliente; `atualizar` preserva `criadoEm` e respeita a versão enviada; 404 em buscar, atualizar e remover inexistentes; ganchos de integridade (ordem das chamadas; recusa sem gravar nem apagar) |
 | `GeradorDeIdTest` | UUID gerado para id nulo, vazio ou em branco; id informado mantido |
-| `ControladorCrudTest` | os 5 endpoints; `201` com `Location`; `400` com erros por campo; JSON mal formado; `404` e `409` em Problem Details |
+| `ControladorCrudTest` | os 5 endpoints; `201` com `Location`; `400` com erros por campo; JSON mal formado; `404`, `409` (versão, id repetido, recurso em uso) e `422` (referência inexistente) em Problem Details |
+| `ModeloJsonTest` | JSON do domínio com o Jackson da aplicação: `tipo` escolhe a subclasse da observação; tipo desconhecido recusado; `localizacao` e regras de validação fora do JSON; `laudo` só de leitura |
 | `ApiApplicationTest` | contexto completo sobe sem MongoDB; OpenAPI lista os endpoints; Swagger UI publicada |
 | `MongoIntegracaoTest` | **MongoDB 8 real**: auditoria e versão; UUID também via `repository.save`; conflito de versão; id repetido não sobrescreve; consulta derivada; ciclo REST completo; `/actuator/health` |
+| `ModeloDominioMongoTest` | **MongoDB 8 real**: índices criados na partida (únicos, 2dsphere, composto sem duplicata, `participantes.pesquisadorId`); e-mail repetido; GeoJSON em [longitude, latitude]; coleção polimórfica (`_class` e `tipo`) e leitura pelo apelido; ids das partes embutidas; métodos `exists...` |
 
 ### integrador
 
