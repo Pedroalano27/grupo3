@@ -14,10 +14,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Sobe o contexto completo sem acessar o MongoDB (o driver só conecta na primeira consulta),
+ * Sobe o contexto completo sem acessar o MongoDB (o driver só conecta na primeira consulta;
+ * a criação automática de índices fica desligada aqui, senão a partida tentaria conectar),
  * para conferir a configuração e a documentação OpenAPI.
  */
-@SpringBootTest
+@SpringBootTest(properties = "spring.data.mongodb.auto-index-creation=false")
 @AutoConfigureMockMvc
 @DisplayName("ApiApplication (contexto completo, sem MongoDB)")
 class ApiApplicationTest {
