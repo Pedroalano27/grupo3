@@ -13,6 +13,17 @@ Fonte: [`diagramas/componentes.puml`](diagramas/componentes.puml)
 | **comum** | contrato `CrudOperation`, serialização JSON, publicação no Redis | Redis |
 | **integrador** | assina o canal, valida e processa as operações | Redis; `comum` |
 
+**Como ler o diagrama.** As linhas cheias mostram o que já funciona na etapa 1: cada lado
+grava no próprio banco (desktop no SQLite por JDBC, API no MongoDB pelo driver) e o
+`RedisListenerServer` recebe as mensagens do canal `crud-channel` e as entrega ao
+`ProcessadorDeOperacao`. Por enquanto a única implementação é o `ProcessadorDeLog`, que só
+registra cada operação no log. As linhas tracejadas são de dois tipos:
+
+- **dependências do contrato:** o `RedisPublisher` serializa a operação e o integrador a valida,
+  os dois com o `CrudOperationCodec`;
+- **etapa 2:** a publicação depois de cada gravação (pelo `OuvintePersistencia` no desktop e
+  pelo `ServicoCrud` na API) e a aplicação da operação no banco de destino.
+
 Os dois sistemas de origem nunca se chamam diretamente: só se comunicam por mensagens no
 Redis. Assim cada um continua funcionando se o outro estiver fora do ar.
 

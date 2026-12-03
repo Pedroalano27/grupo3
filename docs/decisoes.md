@@ -101,7 +101,7 @@ uma parte chega antes da investigação a que pertence.
 - No SQLite, um índice único parcial garante no máximo um LÍDER por investigação, e apagar a
   investigação apaga em cascata o laudo e as participações.
 
-**A cargo da fatia da Investigação.**
+**Ainda a fazer (issues #19 a #21).**
 
 - O subrecurso `/api/investigacoes/{id}/laudo`, que lê a investigação, troca o laudo e chama
   `save()`, para a alteração passar pela versão e pela auditoria da raiz.

@@ -14,10 +14,15 @@ sincroniza por mensagens:
 |---|---|---|
 | [`desktop`](desktop) | JavaFX 21, ORMLite 6.1, SQLite | aplicação MVC de cadastro. Banco **BD1**, relacional |
 | [`api`](api) | Spring Boot 4.2, Spring Data MongoDB, MongoDB 8 | API RESTful. Banco **BD2**, de documentos |
-| [`integrador`](integrador) | Redis 8, Lettuce, Pub/Sub | recebe as operações de um banco e as replica no outro |
-| [`comum`](comum) | Gson, Lettuce | contrato `CrudOperation` usado pelos três módulos |
+| [`integrador`](integrador) | Redis 8, Lettuce, Pub/Sub | recebe e valida as operações publicadas no Redis; na etapa 2, as aplica no outro banco |
+| [`comum`](comum) | Gson, Lettuce | contrato `CrudOperation`, codec JSON e `RedisPublisher`, usados pelos três módulos |
 
 ![Diagrama de componentes](docs/diagramas/componentes.svg)
+
+No diagrama, o desktop fica à esquerda, a API à direita e a integração pelo Redis no meio.
+As linhas cheias já funcionam na etapa 1. As tracejadas são dependências do contrato ou o
+que entra na etapa 2: publicar no Redis cada gravação dos dois lados e aplicar a operação no
+outro banco. Detalhes em [docs/04-modelagem.md](docs/04-modelagem.md).
 
 ## Pré-requisitos
 
