@@ -3,7 +3,9 @@ package br.ufg.inf.spd.api.web;
 import br.ufg.inf.spd.api.exemplo.ControladorExemplo;
 import br.ufg.inf.spd.api.exemplo.DocumentoExemplo;
 import br.ufg.inf.spd.api.exemplo.ServicoExemplo;
+import br.ufg.inf.spd.api.servico.RecursoEmUsoException;
 import br.ufg.inf.spd.api.servico.RecursoNaoEncontradoException;
+import br.ufg.inf.spd.api.servico.ReferenciaInexistenteException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -170,5 +172,33 @@ class ControladorCrudTest {
 
         doThrow(new RecursoNaoEncontradoException("Exemplo", "x")).when(servico).remover("x");
         mvc.perform(delete(BASE + "/x")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("POST / com referência a documento inexistente responde 422")
+    void criarComReferenciaInexistente() throws Exception {
+        when(servico.criar(any(DocumentoExemplo.class)))
+                .thenThrow(new ReferenciaInexistenteException("categoriaId", "x"));
+
+        mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Mesa\",\"quantidade\":2}"))
+                .andExpect(status().is(422))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Referência inválida"))
+                .andExpect(jsonPath("$.campo").value("categoriaId"))
+                .andExpect(jsonPath("$.id").value("x"));
+    }
+
+    @Test
+    @DisplayName("DELETE /{id} de documento ainda referenciado responde 409")
+    void removerEmUso() throws Exception {
+        doThrow(new RecursoEmUsoException("Exemplo", "a", "há documentos que apontam para ele"))
+                .when(servico).remover("a");
+
+        mvc.perform(delete(BASE + "/a"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Recurso em uso"))
+                .andExpect(jsonPath("$.recurso").value("Exemplo"))
+                .andExpect(jsonPath("$.id").value("a"));
     }
 }

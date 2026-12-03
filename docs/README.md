@@ -11,7 +11,7 @@ Os trechos marcados com **[TEMA]** dependem do tema e ficam para depois da escol
 | 4. Modelagem | [04-modelagem.md](04-modelagem.md) | componentes, sequência e classes base prontos; classes do domínio: **[TEMA]** |
 | 5. Documentação de código | [05-documentacao-de-codigo.md](05-documentacao-de-codigo.md) | pronto para o esqueleto |
 | 6. Testes unitários | [06-testes.md](06-testes.md) | pronto para o esqueleto |
-| Decisões de projeto | [decisoes.md](decisoes.md) | 7 decisões registradas |
+| Decisões de projeto | [decisoes.md](decisoes.md) | 11 decisões registradas |
 
 ## Diagramas
 

@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -162,5 +163,69 @@ class ServicoCrudTest {
         assertThat(servico.listar()).hasSize(2);
         assertThat(servico.contar()).isEqualTo(2L);
         assertThat(servico.nomeRecurso()).isEqualTo("Exemplo");
+    }
+
+    @Test
+    @DisplayName("criar: se validarReferencias recusar, nada é gravado")
+    void criarComReferenciaInvalida() {
+        ServicoCrud<DocumentoExemplo> comRegra = new ServicoCrud<>(repositorio, "Exemplo") {
+            @Override
+            protected void validarReferencias(DocumentoExemplo documento) {
+                throw new ReferenciaInexistenteException("categoriaId", "x");
+            }
+        };
+
+        assertThatThrownBy(() -> comRegra.criar(new DocumentoExemplo("Mesa", 2)))
+                .isInstanceOf(ReferenciaInexistenteException.class);
+        verify(repositorio, never()).insert(any(DocumentoExemplo.class));
+    }
+
+    @Test
+    @DisplayName("atualizar: prepararAtualizacao recebe o documento gravado, depois validarReferencias, depois save")
+    void atualizarChamaGanchosEmOrdem() {
+        DocumentoExemplo atual = gravado("a", 3);
+        List<String> chamadas = new ArrayList<>();
+        ServicoCrud<DocumentoExemplo> comGanchos = new ServicoCrud<>(repositorio, "Exemplo") {
+            @Override
+            protected void prepararAtualizacao(DocumentoExemplo gravado, DocumentoExemplo novo) {
+                assertThat(gravado).isSameAs(atual);
+                assertThat(novo.getId()).isEqualTo("a");
+                chamadas.add("preparar");
+            }
+
+            @Override
+            protected void validarReferencias(DocumentoExemplo documento) {
+                chamadas.add("validar");
+            }
+        };
+        when(repositorio.findById("a")).thenReturn(Optional.of(atual));
+        when(repositorio.save(any(DocumentoExemplo.class))).thenAnswer(i -> {
+            chamadas.add("save");
+            return i.getArgument(0);
+        });
+
+        comGanchos.atualizar("a", new DocumentoExemplo("Mesa grande", 5));
+
+        assertThat(chamadas).containsExactly("preparar", "validar", "save");
+    }
+
+    @Test
+    @DisplayName("remover: se verificarRemocao recusar, nada é apagado; id inexistente nem chega a ela")
+    void removerEmUso() {
+        List<String> verificados = new ArrayList<>();
+        ServicoCrud<DocumentoExemplo> comRegra = new ServicoCrud<>(repositorio, "Exemplo") {
+            @Override
+            protected void verificarRemocao(String id) {
+                verificados.add(id);
+                throw new RecursoEmUsoException("Exemplo", id, "há documentos que apontam para ele");
+            }
+        };
+        when(repositorio.existsById("a")).thenReturn(true);
+        when(repositorio.existsById("x")).thenReturn(false);
+
+        assertThatThrownBy(() -> comRegra.remover("a")).isInstanceOf(RecursoEmUsoException.class);
+        assertThatThrownBy(() -> comRegra.remover("x")).isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(repositorio, never()).deleteById(any());
+        assertThat(verificados).containsExactly("a");
     }
 }
