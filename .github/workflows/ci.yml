@@ -1,0 +1,51 @@
+# Compila e roda todos os testes a cada push na main e em todo pull request.
+# Os testes de integracao sobem MongoDB e Redis com Testcontainers (o runner do GitHub tem Docker).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilar e testar (Java 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: mvnw verify
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp verify
+
+      # Falha se algum JavaDoc tiver erro (link quebrado, HTML invalido, @param errado)
+      - name: JavaDoc
+        run: |
+          ./mvnw -B -ntp -q install -DskipTests
+          ./mvnw -B -ntp javadoc:aggregate
+
+      - name: Relatorios de teste e cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-de-teste
+          path: |
+            */target/surefire-reports/
+            */target/site/jacoco/
+          if-no-files-found: ignore
+
+      - name: JavaDoc (artefato)
+        uses: actions/upload-artifact@v4
+        with:
+          name: javadoc
+          path: target/reports/apidocs/

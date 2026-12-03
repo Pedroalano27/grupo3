@@ -1,0 +1,34 @@
+# Servicos de apoio para executar a API e o integrador localmente.
+#
+#   docker compose up -d             -> MongoDB + Redis
+#   docker compose up -d mongodb     -> so o MongoDB (se o Redis ja roda no WSL, na porta 6379)
+#   docker compose down              -> para tudo (os dados do MongoDB ficam no volume)
+#
+# Os testes NAO usam estes servicos: eles sobem conteineres proprios com Testcontainers.
+services:
+  mongodb:
+    image: mongo:8
+    container_name: spd-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb-dados:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:8
+    container_name: spd-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongodb-dados:

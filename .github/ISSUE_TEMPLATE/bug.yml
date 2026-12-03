@@ -1,0 +1,27 @@
+name: Bug
+description: Algo que não funciona como deveria
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Executar ...
+        2. Clicar em ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que era esperado e o que aconteceu
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Mensagem de erro ou log
+      render: text

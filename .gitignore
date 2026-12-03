@@ -1,16 +1,39 @@
-# Compiled class file
+# Build
+target/
 *.class
 
-# Log file
+# Bancos SQLite gerados ao executar a aplicacao desktop
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+nbproject/
+bin/
+out/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs e variaveis locais (nunca versionar credenciais)
 *.log
+.env
+.env.*
+!.env.exemplo
 
-# BlueJ files
+# Do modelo Java do GitHub (commit inicial do repositório)
 *.ctxt
-
-# Mobile Tools for Java (J2ME)
 .mtj.tmp/
-
-# Package Files #
 *.jar
 *.war
 *.nar
@@ -18,7 +41,5 @@
 *.zip
 *.tar.gz
 *.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*

@@ -1,0 +1,57 @@
+name: Tarefa
+description: Uma unidade de trabalho do projeto (código, documentação, diagrama ou teste)
+title: "[Tarefa] "
+labels: ["tarefa"]
+body:
+  - type: dropdown
+    id: secao
+    attributes:
+      label: Parte do projeto
+      options:
+        - "Seção 1 - Introdução"
+        - "Seção 2 - Plano"
+        - "Seção 3 - Divisão de tarefas"
+        - "Seção 4 - Modelagem (UML)"
+        - "Seção 5 - Documentação de código"
+        - "Seção 6 - Testes unitários"
+        - "Código - desktop (JavaFX/ORMLite)"
+        - "Código - API (Spring Boot/MongoDB)"
+        - "Código - integrador (Redis)"
+        - "Infraestrutura (build, CI, Docker)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: descricao
+    attributes:
+      label: O que precisa ser feito
+      description: Descreva o resultado esperado, não só a atividade.
+    validations:
+      required: true
+
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de aceite
+      description: Como o grupo vai saber que está pronto.
+      value: |
+        - [ ]
+        - [ ] Testes escritos e `mvnw verify` passando (se for código)
+        - [ ] JavaDoc / documentação atualizada
+    validations:
+      required: true
+
+  - type: input
+    id: prazo
+    attributes:
+      label: Prazo
+      placeholder: "AAAA-MM-DD"
+
+  - type: dropdown
+    id: tamanho
+    attributes:
+      label: Tamanho estimado
+      options:
+        - "P (até 2 h)"
+        - "M (meio dia)"
+        - "G (mais de um dia: considere dividir)"

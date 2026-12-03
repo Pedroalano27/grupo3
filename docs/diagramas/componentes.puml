@@ -1,0 +1,67 @@
+@startuml componentes
+' Layout em três colunas: desktop à esquerda, comum, Redis e integrador no meio, API à direita,
+' com os dois bancos na última linha. "linetype ortho" deixa as ligações só com ângulos retos.
+' A ordem das declarações e das ligações define o desenho: mudá-la pode trocar as colunas de lugar,
+' então confira o SVG depois de cada alteração.
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 80
+skinparam ranksep 70
+title Arquitetura do sistema - diagrama de componentes
+
+actor "Usuário interno" as usuario
+actor "Cliente HTTP" as cliente
+
+package "desktop (JavaFX + ORMLite)" {
+  [View\n(FXML)] as view
+  [Controller] as controller
+  [Repositorio<T>\n+ OuvintePersistencia] as repositorio
+}
+
+package "comum" {
+  [RedisPublisher] as publisher
+  [CrudOperation\n+ CrudOperationCodec] as contrato
+}
+
+queue "Redis\ncanal crud-channel" as redis
+
+package "integrador" {
+  [RedisListenerServer] as listener
+  [ProcessadorDeOperacao] as processador
+}
+
+package "api (Spring Boot)" {
+  [ControladorCrud<T>\n(REST)] as rest
+  [ServicoCrud<T>] as servico
+  [MongoRepository<T>\n(Spring Data)] as mongorepo
+}
+
+database "SQLite\n(BD1)" as sqlite
+database "MongoDB\n(BD2)" as mongodb
+
+usuario -down-> view
+view -down-> controller
+controller -down-> repositorio
+repositorio -down-> sqlite : JDBC
+
+cliente ---> rest : HTTP/JSON
+rest -down-> servico
+servico -down-> mongorepo
+mongorepo -down-> mongodb : driver MongoDB
+
+repositorio .right.> publisher : (etapa 2)
+servico .left.> publisher : (etapa 2)
+publisher .down.> contrato : serializa
+publisher -down-> redis : PUBLISH
+redis -down-> listener : SUBSCRIBE
+listener .up.> contrato : valida
+listener -down-> processador
+processador .left.> sqlite : aplica (etapa 2)
+processador .right.> mongodb : aplica (etapa 2)
+
+legend bottom
+  linha cheia: implementado na etapa 1
+  linha tracejada: dependência de contrato ou etapa 2
+endlegend
+@enduml
