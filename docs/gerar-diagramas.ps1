@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Baixa o PlantUML do Maven Central pelo Maven Wrapper (uma vez, para target\ferramentas)
-    e converte todos os .puml. Nao precisa de Graphviz: os diagramas usam o layout "smetana",
-    embutido no PlantUML. Rode de novo sempre que alterar um .puml e versione o .svg junto.
+    e converte todos os .puml. Nao precisa de Graphviz: o PlantUML 1.2026.10 desenha todos os
+    diagramas sem ele, inclusive as linhas retas ("linetype ortho") do diagrama de componentes.
+    Rode de novo sempre que alterar um .puml e versione o .svg junto.
 
 .EXAMPLE
     .\docs\gerar-diagramas.ps1
