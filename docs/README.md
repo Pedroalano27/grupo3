@@ -23,4 +23,6 @@ lado. Depois de alterar um `.puml`, regenere com:
 ```
 
 O script baixa o PlantUML pelo Maven Wrapper e não precisa de Graphviz. Extensões do VS Code e
-do IntelliJ para PlantUML também mostram a prévia enquanto você edita.
+do IntelliJ para PlantUML também mostram a prévia enquanto você edita. Sem instalar nada, dá para
+colar o código no editor online do PlantUML (<https://www.plantuml.com/plantuml>) e ver o
+desenho na hora; o `.svg` gravado no repositório continua saindo do script.
