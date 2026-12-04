@@ -67,7 +67,8 @@ public class GravadorSqlite {
         Objects.requireNonNull(criadoEm, "criadoEm");
         Objects.requireNonNull(atualizadoEm, "atualizadoEm");
 
-        TableInfo<T, String> tabela = tabelaDe(entidade);
+        @SuppressWarnings("unchecked")
+        TableInfo<T, String> tabela = tabelaDe((Class<T>) entidade.getClass());
         List<FieldType> colunas = Arrays.stream(tabela.getFieldTypes())
                 .filter(coluna -> !coluna.isForeignCollection())
                 .toList();
@@ -93,9 +94,44 @@ public class GravadorSqlite {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private <T extends EntidadeBase> TableInfo<T, String> tabelaDe(T entidade) {
-        Class<T> classe = (Class<T>) entidade.getClass();
+    /**
+     * Remove a linha se a chave gravada for igual ou mais antiga que a da remoção. Uma linha com
+     * chave maior (alterada depois, no destino ou por outra mensagem) fica.
+     *
+     * @param classe       entidade da tabela
+     * @param id           UUID da linha
+     * @param versao       versão da origem no momento da remoção
+     * @param atualizadoEm última alteração na origem antes da remoção
+     * @param <T>          tipo da entidade
+     * @return {@code true} se removeu; {@code false} se a linha não existia ou tinha chave maior
+     * @throws SQLException se o SQLite recusar (por exemplo, uma chave estrangeira com RESTRICT)
+     */
+    public <T extends EntidadeBase> boolean removerSeMaisAntigo(Class<T> classe, String id, long versao,
+                                                                Instant atualizadoEm) throws SQLException {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(atualizadoEm, "atualizadoEm");
+        TableInfo<T, String> tabela = tabelaDe(classe);
+        FieldType colunaId = tabela.getFieldTypeByColumnName(EntidadeBase.COLUNA_ID);
+        FieldType colunaVersao = tabela.getFieldTypeByColumnName(EntidadeBase.COLUNA_VERSAO);
+        FieldType colunaAtualizadoEm = tabela.getFieldTypeByColumnName(EntidadeBase.COLUNA_ATUALIZADO_EM);
+        String nome = aspas(tabela.getTableName());
+        String sql = "DELETE FROM " + nome + " WHERE " + aspas(EntidadeBase.COLUNA_ID) + " = ?"
+                + " AND (" + aspas(EntidadeBase.COLUNA_VERSAO) + ", " + aspas(EntidadeBase.COLUNA_ATUALIZADO_EM) + ")"
+                + " <= (?, ?)";
+        Object[] valores = {
+                colunaId.convertJavaFieldToSqlArgValue(id),
+                colunaVersao.convertJavaFieldToSqlArgValue(versao),
+                colunaAtualizadoEm.convertJavaFieldToSqlArgValue(atualizadoEm)};
+        ConnectionSource fonte = banco.connectionSource();
+        DatabaseConnection conexao = fonte.getReadWriteConnection(tabela.getTableName());
+        try {
+            return conexao.delete(sql, valores, new FieldType[]{colunaId, colunaVersao, colunaAtualizadoEm}) > 0;
+        } finally {
+            fonte.releaseConnection(conexao);
+        }
+    }
+
+    private <T extends EntidadeBase> TableInfo<T, String> tabelaDe(Class<T> classe) {
         Dao<T, String> dao = banco.repositorio(classe).dao();
         if (dao instanceof BaseDaoImpl<T, String> base) {
             return base.getTableInfo();
