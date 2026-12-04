@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Integrador de entidades: escuta o canal "crud-channel" do Redis (Pub/Sub com Lettuce).
-  Na etapa 1 so recebe, valida e registra as operacoes; a aplicacao nos bancos
-  (SQLite <-> MongoDB) entra na etapa 2 e reaproveita o mapeamento do desktop e da API.
+  Transforma cada operacao e a aplica no banco oposto (SQLite <-> MongoDB), reaproveitando o
+  mapeamento do desktop e da API, com reprocessamento das que falham.
 
   Executar (depois de "mvnw install -DskipTests" na raiz):
       mvnw -pl integrador exec:java
@@ -19,6 +19,11 @@
 
     <artifactId>spd-integrador</artifactId>
     <name>SPD - Integrador (Redis + Lettuce + Pub/Sub)</name>
+
+    <properties>
+        <!-- Banco SQLite do desktop (BD1) usado pelo integrador -->
+        <spd.db>${project.basedir}/../desktop/spd-desktop.db</spd.db>
+    </properties>
 
     <dependencies>
         <dependency>
@@ -111,6 +116,16 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>br.ufg.inf.spd.integrador.Main</mainClass>
+                    <!--
+                      O exec:java roda na pasta de onde o Maven foi chamado (a raiz, pelo executar.ps1).
+                      O caminho absoluto aponta para o mesmo banco que o desktop usa; troque com -Dspd.db=...
+                    -->
+                    <systemProperties>
+                        <systemProperty>
+                            <key>spd.db</key>
+                            <value>${spd.db}</value>
+                        </systemProperty>
+                    </systemProperties>
                 </configuration>
             </plugin>
         </plugins>
