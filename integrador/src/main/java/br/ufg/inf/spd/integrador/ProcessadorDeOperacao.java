@@ -5,9 +5,9 @@ import br.ufg.inf.spd.comum.mensagem.CrudOperation;
 /**
  * O que o integrador faz com cada operação recebida do Redis.
  *
- * <p>Nesta etapa só existe o {@link ProcessadorDeLog}. Na etapa 2 entram os processadores que
- * transformam a operação e a aplicam no banco de destino ({@code operation.source().oposta()}):
- * um que grava no MongoDB quando a origem é o SQLite ({@code BD1}) e outro no sentido inverso.</p>
+ * <p>O processador do sistema é o {@link Integrador}, que transforma a operação e a aplica no
+ * banco de destino ({@code operation.source().oposta()}): no MongoDB quando a origem é o SQLite
+ * ({@code BD1}) e no SQLite no sentido inverso. O {@link ProcessadorDeLog} só registra no log.</p>
  */
 @FunctionalInterface
 public interface ProcessadorDeOperacao {

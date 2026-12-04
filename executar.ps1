@@ -8,7 +8,10 @@
 
     - desktop    : janela JavaFX (banco SQLite em desktop\spd-desktop.db)
     - api        : http://localhost:8080/swagger-ui.html (precisa do MongoDB: docker compose up -d mongodb)
-    - integrador : escuta o canal crud-channel do Redis (precisa do Redis)
+    - integrador : aplica no outro banco o que o desktop e a API publicam no canal crud-channel
+                   (precisa do Redis, do MongoDB e do banco do desktop; o mesmo SPD_DB do desktop)
+
+    Para ver a integracao, rode as tres aplicacoes ao mesmo tempo, cada uma em um terminal.
 
 .EXAMPLE
     .\executar.ps1 desktop
