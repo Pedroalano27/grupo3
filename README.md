@@ -14,15 +14,15 @@ sincroniza por mensagens:
 |---|---|---|
 | [`desktop`](desktop) | JavaFX 21, ORMLite 6.1, SQLite | aplicação MVC de cadastro. Banco **BD1**, relacional |
 | [`api`](api) | Spring Boot 4.2, Spring Data MongoDB, MongoDB 8 | API RESTful. Banco **BD2**, de documentos |
-| [`integrador`](integrador) | Redis 8, Lettuce, Pub/Sub | recebe e valida as operações publicadas no Redis; na etapa 2, as aplica no outro banco |
-| [`comum`](comum) | Gson, Lettuce | contrato `CrudOperation`, codec JSON e `RedisPublisher`, usados pelos três módulos |
+| [`integrador`](integrador) | Redis 8, Lettuce, Pub/Sub | recebe as operações publicadas no Redis, converte cada uma para o modelo do outro banco e a aplica lá se for mais nova; reprocessa as falhas passageiras |
+| [`comum`](comum) | Gson, Lettuce | contrato `CrudOperation`, payload de cada entidade, codec JSON e publicação no Redis, usados pelos três módulos |
 
 ![Diagrama de componentes](docs/diagramas/componentes.svg)
 
 No diagrama, o desktop fica à esquerda, a API à direita e a integração pelo Redis no meio.
-As linhas cheias já funcionam na etapa 1. As tracejadas são dependências do contrato ou o
-que entra na etapa 2: publicar no Redis cada gravação dos dois lados e aplicar a operação no
-outro banco. Detalhes em [docs/04-modelagem.md](docs/04-modelagem.md).
+Cada gravação confirmada num lado é publicada no Redis, e o integrador a aplica no banco do
+outro lado. As linhas cheias são chamadas e gravações; as tracejadas, o uso do contrato do
+módulo `comum`. Detalhes em [docs/04-modelagem.md](docs/04-modelagem.md).
 
 ## Pré-requisitos
 
@@ -59,15 +59,16 @@ docker compose up -d            # MongoDB (27017) + Redis (6379)
 docker compose up -d mongodb    # só o MongoDB, se o Redis já roda em outro lugar
 ```
 
-Depois, cada aplicação em um terminal:
+Depois, cada aplicação em um terminal. Para ver a integração, rode as três ao mesmo tempo:
 
 ```powershell
 .\executar.ps1 desktop      # janela JavaFX; banco em desktop/spd-desktop.db
 .\executar.ps1 api          # http://localhost:8080/swagger-ui.html
-.\executar.ps1 integrador   # escuta o canal crud-channel do Redis
+.\executar.ps1 integrador   # aplica no outro banco o que o desktop e a API publicam
 ```
 
-No Linux/macOS use `./executar.sh` com os mesmos argumentos.
+No Linux/macOS use `./executar.sh` com os mesmos argumentos. O desktop e a API funcionam
+sozinhos; sem o integrador, as gravações só não chegam ao outro lado.
 
 | Endereço da API | Conteúdo |
 |---|---|
@@ -79,11 +80,42 @@ Configuração por variável de ambiente:
 
 | Variável | Padrão | Usada por |
 |---|---|---|
-| `MONGODB_URI` | `mongodb://localhost:27017/spd` | api |
-| `REDIS_URL` | `redis://localhost:6379` | integrador (e publicadores) |
+| `MONGODB_URI` | `mongodb://localhost:27017/spd` | api, integrador |
+| `REDIS_URL` | `redis://localhost:6379` | desktop, api, integrador |
+| `SPD_DB` | `desktop/spd-desktop.db` | desktop, integrador |
 | `PORT` | `8080` | api |
 
-O banco da aplicação desktop pode ser trocado com `-Dspd.db=caminho/arquivo.db`.
+O desktop e o integrador precisam abrir o **mesmo arquivo** SQLite. Se trocar o banco com
+`SPD_DB`, defina a variável com o mesmo caminho nos dois terminais (`$env:SPD_DB =
+"C:\dadosstrotrace.db"`). Os dois mostram no log o caminho absoluto que abriram. Pela IDE,
+a opção de VM `-Dspd.db=...` tem prioridade sobre a variável.
+
+Com o Redis fora do ar, o desktop e a API continuam gravando e avisam no log que a operação
+não foi publicada. Para não publicar nada, use `-Dspd.publicar=false` no desktop ou
+`SPD_PUBLICAR=false` na API.
+
+### Testar a integração
+
+Com os três rodando:
+
+1. **Desktop → API.** Na aba Pesquisadores do desktop, cadastre um pesquisador. Ele aparece em
+   `GET /api/pesquisadores` pelo Swagger, com o mesmo `id`, a mesma `versao` e as mesmas datas.
+2. **API → desktop.** Pelo Swagger, crie uma estação com `POST /api/estacoes`. No desktop,
+   clique em **Recarregar** na aba Estações: a tela não se atualiza sozinha.
+3. **Investigação inteira.** No desktop, abra uma investigação com líder, analista e laudo.
+   Ela chega à API como um documento só, com `participantes` e `laudo` embutidos.
+4. **Remoção.** Exclua o pesquisador pelo Swagger (`DELETE /api/pesquisadores/{id}`) e
+   recarregue a aba no desktop.
+5. **Falhas.** O log do integrador mostra cada operação aplicada, descartada (mais antiga que
+   a do destino) ou reagendada. As filas ficam no Redis:
+
+   ```powershell
+   docker exec spd-redis redis-cli ZCARD crud-retry          # aguardando nova tentativa
+   docker exec spd-redis redis-cli LRANGE crud-dlq 0 -1      # descartadas, com o erro
+   ```
+
+O que cada passo faz por dentro está no
+[diagrama de sequência](docs/04-modelagem.md#42-integração-diagrama-de-sequência).
 
 ## Problemas conhecidos
 
@@ -99,13 +131,22 @@ acontecer ao executar pela IDE, acrescente esta opção de VM na configuração 
 **Porta 6379 ocupada ao subir o Redis pelo Docker.** Já existe um Redis rodando (por exemplo,
 no WSL). Use esse e suba só o MongoDB: `docker compose up -d mongodb`.
 
+**Aviso "Outra aplicacao do projeto esta aberta" no `executar.ps1`.** No Windows, uma
+aplicação do projeto já aberta trava os jars no repositório Maven local, e a instalação falha
+ao substituí-los. O script avisa e segue com os jars já instalados, o que basta para rodar as
+três juntas. Se você mudou o código de `comum`, `desktop` ou `api`, feche todas e rode de novo.
+
+**Dado criado pela API não aparece no desktop.** A tela lê o banco quando abre a aba ou quando
+você clica em **Recarregar**. Se mesmo assim não aparecer, confira no log do integrador se a
+operação foi aplicada e se o desktop e o integrador abriram o mesmo arquivo (`SPD_DB`).
+
 ## Estrutura
 
 ```
-├── comum/        contrato de integração: CrudOperation, codec JSON, RedisPublisher
-├── desktop/      JavaFX (MVC) + ORMLite: BancoDeDados, EntidadeBase, Repositorio<T>
-├── api/          Spring Boot: DocumentoBase, ServicoCrud<T>, ControladorCrud<T>, erros RFC 9457
-├── integrador/   RedisListenerServer + ProcessadorDeOperacao
+├── comum/        contrato de integração: CrudOperation, payloads (dados), codec JSON, publicação
+├── desktop/      JavaFX (MVC) + ORMLite: BancoDeDados, Repositorio<T>, serviços, PublicadorDesktop
+├── api/          Spring Boot: ServicoCrud<T>, ControladorCrud<T>, erros RFC 9457, PublicadorApi
+├── integrador/   Integrador, AplicadorDeOperacoes, transformadores, destinos, crud-retry e crud-dlq
 ├── docs/         relatório (seções 1 a 6), decisões de projeto e diagramas PlantUML
 ├── scripts/      configuração do repositório no GitHub (labels e marcos)
 ├── .github/      CI (GitHub Actions) e modelos de issue e pull request

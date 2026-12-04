@@ -9,7 +9,7 @@ Os testes seguem três níveis, do mais rápido ao mais completo:
 | **Unidade** | nenhuma: objetos em memória e dublês (Mockito) | `CrudOperationTest`, `ServicoCrudTest`, `RedisListenerServerTest` |
 | **Persistência embutida** | SQLite em memória (`jdbc:sqlite::memory:`), um banco novo por teste | `RepositorioTest`, `ServicosCadastroTest`, `ServicoInvestigacaoTest` |
 | **Fatia web** | Spring MVC sem servidor e sem banco (`@WebMvcTest`) | `ControladorCrudTest`, `ControladorEstacaoTest` |
-| **Integração** | MongoDB e Redis reais em contêineres (Testcontainers) | `ConsultasDominioMongoTest`, `IntegracaoRedisTest` |
+| **Integração** | MongoDB e Redis reais em contêineres (Testcontainers) | `ConsultasDominioMongoTest`, `IntegracaoRedisTest`, `PontaAPontaTest` |
 
 Princípios:
 
@@ -45,25 +45,31 @@ Princípios:
 | `CrudOperationCodecTest` | ida e volta JSON; formato dos campos (enums por nome, data ISO-8601); campos extras ignorados; 10 tipos de mensagem inválida; `data` com `Instant` |
 | `RedisConfigTest` | prioridade propriedade > variável de ambiente > padrão |
 | `NormalizacaoTest` | e-mail em minúsculas e código em maiúsculas, sem espaços nas pontas e sem depender do idioma do sistema |
+| `DadosTest` | payloads das raízes: instantes truncados em milissegundos; ida e volta JSON da investigação com equipe e laudo; observação com os campos do outro tipo nulos; mensagem montada pela `Raiz`; `ChaveDeVersao` (a versão decide, no empate o `atualizadoEm`); entidade desconhecida, `data` ausente e payload sem id recusados |
+| `PublicacaoEmSegundoPlanoTest` | envio em ordem numa thread própria, conectando só no primeiro envio; Redis fora do ar sem exceção para quem publica e nova tentativa de conexão no envio seguinte; publicar depois de encerrada |
 
 ### desktop
 
 | Classe | O que verifica |
 |---|---|
 | `RepositorioTest` | inserir (UUID, datas, versão 0, id informado, `UNIQUE`, `NOT NULL`); consultar (`QueryBuilder`); atualizar (versão +1, conflito de versão, inexistente); remover; relação 1:N com `ForeignCollection`; banco recusa chave estrangeira inválida e remoção de pai referenciado; ouvintes (ordem, falha isolada, remoção) |
-| `BancoDeDadosTest` | `foreign_keys` ligado; diagnóstico; cache de repositórios; persistência em arquivo com espaço no caminho; transação confirmada, desfeita com exceção original e com exceção verificada; URL inválida |
+| `BancoDeDadosTest` | `foreign_keys` ligado; diagnóstico; cache de repositórios; persistência em arquivo com espaço no caminho; transação confirmada, desfeita com exceção original e com exceção verificada; URL inválida; `aposConfirmar` roda na hora fora de transação e, dentro dela, só depois do commit da externa; transação desfeita descarta as ações (a interna desfeita, só as dela); falha de uma ação vai para o log sem impedir as outras |
 | `InstantPersisterTest` | formato fixo em UTC; leitura com e sem fração; ordem do texto igual à cronológica |
 | `EntidadeBaseTest` | igualdade por classe e id; `toString` |
 | `ConversoresTest` | decimal com vírgula ou ponto e recusa de milhar e notação científica; data local de Brasília convertida para UTC e de volta; data inexistente recusada; `Validacao` guarda o primeiro erro de cada campo |
 | `ServicosCadastroTest` | regras de cada cadastro (e-mail, faixa de latitude, período e posição do evento, campos por tipo da observação); e-mail repetido vindo do `UNIQUE`, traduzido, com o id de volta a nulo; conflito de versão ao abrir para edição; exclusão bloqueada por referência; chave estrangeira e `CHECK` do banco como última garantia, com o `RESTRICT` chegando como `SQLITE_CONSTRAINT_TRIGGER` |
 | `ServicoInvestigacaoTest` | investigação, equipe e laudo criados juntos; regras da equipe; troca de líder num só salvar mantendo os UUIDs e subindo a versão da raiz; índice parcial do líder traduzido; remoção de membro e de laudo; tudo ou nada quando o laudo falha dentro da transação; exclusão em cascata |
+| `PublicadorDesktopTest` | cadastro fora de transação publica na hora, com origem BD1 e o estado gravado; investigação com equipe e laudo gera uma mensagem só, com o agregado inteiro; transação desfeita não publica; exclusão publica `DELETE` com a chave de versão do último estado; observação de câmera leva os ids da estação e do evento |
+| `AppTest` | arquivo do banco escolhido por `-Dspd.db`, depois `SPD_DB`, depois o padrão (sem abrir a janela) |
 | `EsquemaDominioTest` | as 7 tabelas e os índices extras; `inicializar` repetido; tabela filha sem a mãe falha ("no such table"); `NOT NULL`, `UNIQUE` e `CHECK` escritos no `columnDefinition` (e-mail, latitude, período e posição do evento, campos por tipo e URL da observação, confiança e laudo único, participação repetida, segundo LÍDER); `RESTRICT` entre agregados; `CASCADE` da investigação para laudo e participações |
 
 ### api
 
 | Classe | O que verifica |
 |---|---|
-| `ServicoCrudTest` | `criar` usa `insert` e descarta versão e datas do cliente; `atualizar` preserva `criadoEm` e respeita a versão enviada; 404 em buscar, atualizar e remover inexistentes; ganchos de integridade (ordem das chamadas; recusa sem gravar nem apagar) |
+| `ServicoCrudTest` | `criar` usa `insert` e descarta versão e datas do cliente; `atualizar` preserva `criadoEm` e respeita a versão enviada; 404 em buscar, atualizar e remover inexistentes; ganchos de integridade (ordem das chamadas; recusa sem gravar nem apagar); com publicador, `remover` lê o último estado antes de apagar e publica o `DELETE` |
+| `PublicadorApiTest` | versão 0 vira `CREATE` e as demais `UPDATE`; documento que não é raiz é ignorado; falha no envio não chega a quem gravou |
+| `ConfiguracaoPublicacaoTest` | com `spd.publicar=true`, o contexto completo sobe sem Redis e o publicador chega aos serviços |
 | `GeradorDeIdTest` | UUID gerado para id nulo, vazio ou em branco; id informado mantido |
 | `ControladorCrudTest` | os 5 endpoints; `201` com `Location`; `400` com erros por campo; JSON mal formado; `404`, `409` (versão, id repetido, recurso em uso) e `422` (referência inexistente) em Problem Details |
 | `ModeloJsonTest` | JSON do domínio com o Jackson da aplicação: `tipo` escolhe a subclasse da observação; tipo desconhecido recusado; `localizacao` e regras de validação fora do JSON; `laudo` só de leitura |
@@ -72,6 +78,7 @@ Princípios:
 | `ApiApplicationTest` | contexto completo sobe sem MongoDB; OpenAPI lista os endpoints, as consultas próprias e o subrecurso do laudo; Swagger UI publicada |
 | `MongoIntegracaoTest` | **MongoDB 8 real**: auditoria e versão; UUID também via `repository.save`; conflito de versão; id repetido não sobrescreve; consulta derivada; ciclo REST completo; `/actuator/health` |
 | `ConsultasDominioMongoTest` | **MongoDB 8 real**: cada consulta própria (estação a 9 km dentro e a 11 km fora de um raio de 10 km, janela de tempo, período, campo embutido); laudo pela raiz com a versão subindo; remoções recusadas; fluxo HTTP com `422` e `409` |
+| `PublicacaoApiMongoTest` | **MongoDB 8 real**: criar, atualizar e remover publicam `CREATE` (versão 0), `UPDATE` e `DELETE` com a chave; o laudo gravado pelo subrecurso sai junto com a investigação num `UPDATE`; remoção recusada não publica |
 | `ModeloDominioMongoTest` | **MongoDB 8 real**: índices criados na partida (únicos, 2dsphere, composto sem duplicata, `participantes.pesquisadorId`); e-mail repetido; GeoJSON em [longitude, latitude]; coleção polimórfica (`_class` e `tipo`) e leitura pelo apelido; ids das partes embutidas; métodos `exists...` |
 
 ### integrador
@@ -80,6 +87,14 @@ Princípios:
 |---|---|
 | `RedisListenerServerTest` | mensagem válida processada; inválidas descartadas e contadas; falha no processador isolada; ciclo de vida |
 | `IntegracaoRedisTest` | **Redis 8 real**: operação publicada chega intacta; ordem de 20 mensagens preservada; lixo no canal não derruba a assinatura; 0 assinantes sem integrador; `start` duplicado recusado |
+| `TransformadoresTest` | cada raiz vai do payload ao documento da API e volta igual, com id, versão e datas da origem; a observação vira a subclasse do tipo e a estação ganha o ponto GeoJSON; gravar no SQLite pelo integrador e reler pelo desktop devolve o mesmo payload |
+| `GravadorSqliteTest` | a linha gravada pelo integrador é igual à do desktop (pesquisador; estação com booleano e `Double` anulável; chave estrangeira da câmera) e o desktop continua a numeração da versão; observação antes da estação falha com `FOREIGNKEY` e passa depois; e-mail de outra linha falha com `UNIQUE`; só grava chave igual ou mais nova |
+| `GravadorMongoTest` | **MongoDB 8 real**: o BSON gravado pelo integrador é igual ao da API (observação de câmera; investigação com laudo e equipe) e os dois leem a subclasse; ids das partes vêm da origem; e-mail repetido sobe como erro; só grava chave mais nova, e no empate fica o que o MongoDB tem |
+| `DestinoSqliteTest` | troca de líder e retirada do laudo numa mensagem só, sem esbarrar no índice parcial de LÍDER; mensagem mais antiga não toca a raiz nem as partes; remoção com chave antiga não remove, com a atual remove em cascata; referência que ainda não chegou é recusada sem gravar nada; `RESTRICT` entre agregados |
+| `DestinoMongoTest` | **MongoDB 8 real**: investigação com equipe e laudo embutidos, e a API continua a numeração da versão; observação de câmera lida como `ObservacaoCamera`, com o ponto GeoJSON; chave igual não regrava; remoção só com a chave atual |
+| `AplicadorDeOperacoesTest` | o que vem do BD1 vai para o MongoDB e o do BD2 para o SQLite; reaplicar a mesma mensagem não muda nada, e uma mais antiga é descartada; depois do `DELETE`, o tombstone barra a gravação atrasada e cede a uma mais nova; `DELETE` do que o destino não tem só registra o tombstone; mensagens inválidas |
+| `IntegradorTest` | chave estrangeira reagendada em 1 s e aplicada quando a referência chega; falha temporária que não se resolve vai para a `crud-dlq` na 8ª tentativa; valor único repetido e mensagem inválida vão direto para a `crud-dlq`; banco ocupado ou fora do ar tenta sem limite; espera de 1, 2, 4, 8, 16, 32 e depois 60 s; aplicação na thread do integrador |
+| `PontaAPontaTest` | **Redis 8 e MongoDB 8 reais, SQLite em arquivo**, com a API e o desktop publicando de verdade: gravação no desktop chega à API com a mesma versão e as mesmas datas; criar, alterar e remover pela API chega ao SQLite; nos dois sentidos, nenhum eco no canal; observação que chega antes da estação passa pelo `crud-retry`; e-mail que já existe com outro id vai para a `crud-dlq`; remoção deixa um tombstone de 24 h que barra a gravação atrasada |
 
 ## 6.4 Resultado atual
 
