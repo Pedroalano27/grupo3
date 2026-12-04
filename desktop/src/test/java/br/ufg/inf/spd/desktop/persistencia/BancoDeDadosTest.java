@@ -13,14 +13,31 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BancoDeDadosTest {
 
     @Test
-    @DisplayName("acrescenta foreign_keys=true à URL")
-    void acrescentaChavesEstrangeiras() {
-        assertThat(BancoDeDados.comChavesEstrangeiras("jdbc:sqlite:a.db"))
-                .isEqualTo("jdbc:sqlite:a.db?foreign_keys=true");
-        assertThat(BancoDeDados.comChavesEstrangeiras("jdbc:sqlite:a.db?journal_mode=WAL"))
-                .isEqualTo("jdbc:sqlite:a.db?journal_mode=WAL&foreign_keys=true");
-        assertThat(BancoDeDados.comChavesEstrangeiras("jdbc:sqlite:a.db?foreign_keys=false"))
-                .isEqualTo("jdbc:sqlite:a.db?foreign_keys=false");
+    @DisplayName("acrescenta as opções que a URL não define; WAL só em arquivo")
+    void acrescentaOpcoes() {
+        assertThat(BancoDeDados.comOpcoes("jdbc:sqlite:a.db"))
+                .isEqualTo("jdbc:sqlite:a.db?foreign_keys=true&busy_timeout=5000&transaction_mode=IMMEDIATE"
+                        + "&journal_mode=WAL");
+        assertThat(BancoDeDados.comOpcoes("jdbc:sqlite:a.db?journal_mode=DELETE&foreign_keys=false"))
+                .isEqualTo("jdbc:sqlite:a.db?journal_mode=DELETE&foreign_keys=false&busy_timeout=5000"
+                        + "&transaction_mode=IMMEDIATE");
+        assertThat(BancoDeDados.comOpcoes("jdbc:sqlite::memory:"))
+                .isEqualTo("jdbc:sqlite::memory:?foreign_keys=true&busy_timeout=5000&transaction_mode=IMMEDIATE");
+    }
+
+    @Test
+    @DisplayName("banco em arquivo abre em WAL, que deixa o desktop e o integrador usarem o mesmo arquivo")
+    void arquivoEmWal(@TempDir Path pasta) throws Exception {
+        try (BancoDeDados banco = BancoDeDados.emArquivo(pasta.resolve("wal.db"))) {
+            var conexao = banco.connectionSource().getReadOnlyConnection(null);
+            try (var consulta = conexao.getUnderlyingConnection().createStatement();
+                 var linhas = consulta.executeQuery("PRAGMA journal_mode")) {
+                linhas.next();
+                assertThat(linhas.getString(1)).isEqualToIgnoringCase("wal");
+            } finally {
+                banco.connectionSource().releaseConnection(conexao);
+            }
+        }
     }
 
     @Test
@@ -36,7 +53,7 @@ class BancoDeDadosTest {
             assertThat(diagnostico.chavesEstrangeiras()).isTrue();
             assertThat(diagnostico.tabelas()).isEqualTo(2);
             assertThat(diagnostico.versaoSqlite()).matches("\\d+\\.\\d+\\.\\d+.*");
-            assertThat(diagnostico.url()).endsWith("foreign_keys=true");
+            assertThat(diagnostico.url()).contains("foreign_keys=true");
         }
     }
 

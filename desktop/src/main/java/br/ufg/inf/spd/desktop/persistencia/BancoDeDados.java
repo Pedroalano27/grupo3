@@ -64,7 +64,7 @@ public class BancoDeDados implements AutoCloseable {
      * @throws PersistenciaException se não for possível abrir o banco
      */
     public BancoDeDados(String url, Clock relogio) {
-        this.url = comChavesEstrangeiras(Objects.requireNonNull(url, "url"));
+        this.url = comOpcoes(Objects.requireNonNull(url, "url"));
         this.relogio = Objects.requireNonNull(relogio, "relogio");
         try {
             this.connectionSource = new JdbcConnectionSource(this.url);
@@ -94,16 +94,37 @@ public class BancoDeDados implements AutoCloseable {
     }
 
     /**
-     * Acrescenta {@code foreign_keys=true} à URL, se ela ainda não tratar disso.
+     * Acrescenta à URL as opções que ela ainda não define:
+     * <ul>
+     *   <li>{@code foreign_keys=true}: o SQLite só confere chaves estrangeiras se pedido;</li>
+     *   <li>{@code busy_timeout=5000}: com o banco ocupado por outro processo (o integrador grava
+     *       no mesmo arquivo), espera até 5 s antes de falhar com {@code SQLITE_BUSY};</li>
+     *   <li>{@code transaction_mode=IMMEDIATE}: a transação reserva a escrita já no início, e não
+     *       no primeiro comando de escrita, o que evita o impasse entre dois processos que
+     *       começaram lendo;</li>
+     *   <li>{@code journal_mode=WAL}, só em arquivo: leitores não bloqueiam o escritor e
+     *       vice-versa. Cria os arquivos {@code -wal} e {@code -shm} ao lado do banco.</li>
+     * </ul>
      *
      * @param url URL JDBC original
-     * @return URL com o parâmetro
+     * @return URL com as opções
      */
-    static String comChavesEstrangeiras(String url) {
-        if (url.contains("foreign_keys")) {
-            return url;
+    static String comOpcoes(String url) {
+        StringBuilder resultado = new StringBuilder(url);
+        acrescentar(resultado, "foreign_keys", "true");
+        acrescentar(resultado, "busy_timeout", "5000");
+        acrescentar(resultado, "transaction_mode", "IMMEDIATE");
+        if (!url.contains(":memory:")) {
+            acrescentar(resultado, "journal_mode", "WAL");
         }
-        return url + (url.contains("?") ? "&" : "?") + "foreign_keys=true";
+        return resultado.toString();
+    }
+
+    private static void acrescentar(StringBuilder url, String opcao, String valor) {
+        if (url.indexOf(opcao + "=") >= 0) {
+            return;
+        }
+        url.append(url.indexOf("?") >= 0 ? '&' : '?').append(opcao).append('=').append(valor);
     }
 
     /**
