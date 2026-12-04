@@ -21,20 +21,20 @@ class CrudOperationTest {
     void createPreencheCampos() {
         Instant antes = Instant.now();
 
-        CrudOperation op = CrudOperation.create("Imovel", Source.BD1, ID, "{\"titulo\":\"Casa\"}");
+        CrudOperation op = CrudOperation.create("Pesquisador", Source.BD1, ID, "{\"nome\":\"Ana\"}");
 
-        assertThat(op.entity()).isEqualTo("Imovel");
+        assertThat(op.entity()).isEqualTo("Pesquisador");
         assertThat(op.operation()).isEqualTo(OperationType.CREATE);
         assertThat(op.source()).isEqualTo(Source.BD1);
         assertThat(op.entityId()).isEqualTo(ID);
-        assertThat(op.data()).isEqualTo("{\"titulo\":\"Casa\"}");
+        assertThat(op.data()).isEqualTo("{\"nome\":\"Ana\"}");
         assertThat(op.timestamp()).isBetween(antes, Instant.now());
     }
 
     @Test
     @DisplayName("update usa a operação UPDATE")
     void updateUsaOperacaoUpdate() {
-        CrudOperation op = CrudOperation.update("Imovel", Source.BD2, ID, "{}");
+        CrudOperation op = CrudOperation.update("Pesquisador", Source.BD2, ID, "{}");
 
         assertThat(op.operation()).isEqualTo(OperationType.UPDATE);
         assertThat(op.source()).isEqualTo(Source.BD2);
@@ -43,7 +43,7 @@ class CrudOperationTest {
     @Test
     @DisplayName("delete não exige data")
     void deleteNaoExigeData() {
-        CrudOperation op = CrudOperation.delete("Imovel", Source.BD1, ID);
+        CrudOperation op = CrudOperation.delete("Pesquisador", Source.BD1, ID);
 
         assertThat(op.operation()).isEqualTo(OperationType.DELETE);
         assertThat(op.data()).isNull();
@@ -62,7 +62,7 @@ class CrudOperationTest {
     @Test
     @DisplayName("rejeita entityId ausente")
     void rejeitaEntityIdAusente() {
-        assertThatThrownBy(() -> CrudOperation.delete("Imovel", Source.BD1, null))
+        assertThatThrownBy(() -> CrudOperation.delete("Pesquisador", Source.BD1, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("entityId");
     }
@@ -72,25 +72,25 @@ class CrudOperationTest {
     void rejeitaEnumsAusentes() {
         Instant agora = Instant.now();
 
-        assertThatThrownBy(() -> new CrudOperation("Imovel", null, Source.BD1, ID, "{}", agora))
+        assertThatThrownBy(() -> new CrudOperation("Pesquisador", null, Source.BD1, ID, "{}", agora))
                 .hasMessageContaining("operation");
-        assertThatThrownBy(() -> new CrudOperation("Imovel", OperationType.CREATE, null, ID, "{}", agora))
+        assertThatThrownBy(() -> new CrudOperation("Pesquisador", OperationType.CREATE, null, ID, "{}", agora))
                 .hasMessageContaining("source");
     }
 
     @Test
     @DisplayName("CREATE e UPDATE exigem data")
     void createEUpdateExigemData() {
-        assertThatThrownBy(() -> CrudOperation.create("Imovel", Source.BD1, ID, null))
+        assertThatThrownBy(() -> CrudOperation.create("Pesquisador", Source.BD1, ID, null))
                 .hasMessageContaining("data");
-        assertThatThrownBy(() -> CrudOperation.update("Imovel", Source.BD1, ID, " "))
+        assertThatThrownBy(() -> CrudOperation.update("Pesquisador", Source.BD1, ID, " "))
                 .hasMessageContaining("data");
     }
 
     @Test
     @DisplayName("rejeita timestamp ausente")
     void rejeitaTimestampAusente() {
-        assertThatThrownBy(() -> new CrudOperation("Imovel", OperationType.DELETE, Source.BD1, ID, null, null))
+        assertThatThrownBy(() -> new CrudOperation("Pesquisador", OperationType.DELETE, Source.BD1, ID, null, null))
                 .hasMessageContaining("timestamp");
     }
 
@@ -98,8 +98,8 @@ class CrudOperationTest {
     @DisplayName("duas operações com os mesmos campos são iguais")
     void igualdadePorValor() {
         Instant instante = Instant.parse("2026-11-25T12:00:00Z");
-        CrudOperation a = new CrudOperation("Imovel", OperationType.DELETE, Source.BD1, ID, null, instante);
-        CrudOperation b = new CrudOperation("Imovel", OperationType.DELETE, Source.BD1, ID, null, instante);
+        CrudOperation a = new CrudOperation("Pesquisador", OperationType.DELETE, Source.BD1, ID, null, instante);
+        CrudOperation b = new CrudOperation("Pesquisador", OperationType.DELETE, Source.BD1, ID, null, instante);
 
         assertThat(a).isEqualTo(b).hasSameHashCodeAs(b);
     }
@@ -107,9 +107,9 @@ class CrudOperationTest {
     @Test
     @DisplayName("resumo traz operação, entidade, id e origem")
     void resumo() {
-        CrudOperation op = CrudOperation.delete("Imovel", Source.BD2, ID);
+        CrudOperation op = CrudOperation.delete("Pesquisador", Source.BD2, ID);
 
-        assertThat(op.resumo()).isEqualTo("DELETE Imovel " + ID + " (BD2)");
+        assertThat(op.resumo()).isEqualTo("DELETE Pesquisador " + ID + " (BD2)");
     }
 
     @Test

@@ -17,7 +17,7 @@ import java.util.Objects;
  * construtor valida os campos, inclusive quando a mensagem é lida do JSON, então uma
  * {@code CrudOperation} existente é sempre válida.</p>
  *
- * @param entity    nome da entidade (por exemplo {@code "Imovel"}); obrigatório
+ * @param entity    nome da entidade (por exemplo {@code "Pesquisador"}); obrigatório
  * @param operation tipo da operação; obrigatório
  * @param source    banco onde a operação aconteceu; obrigatório
  * @param entityId  UUID da entidade, igual nos dois bancos; obrigatório
@@ -103,7 +103,7 @@ public record CrudOperation(
     /**
      * Texto curto para logs, sem o conteúdo de {@code data}.
      *
-     * @return por exemplo {@code "CREATE Imovel 3f2a... (BD1)"}
+     * @return por exemplo {@code "CREATE Pesquisador 3f2a... (BD1)"}
      */
     public String resumo() {
         return operation + " " + entity + " " + entityId + " (" + source + ")";

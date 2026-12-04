@@ -23,10 +23,10 @@ import java.time.Instant;
  *
  * <p>Exemplo de documento do domínio:</p>
  * <pre>{@code
- * @Document("imoveis")
- * public class Imovel extends DocumentoBase {
+ * @Document("pesquisadores")
+ * public class Pesquisador extends DocumentoBase {
  *     @NotBlank
- *     private String titulo;
+ *     private String nome;
  * }
  * }</pre>
  */

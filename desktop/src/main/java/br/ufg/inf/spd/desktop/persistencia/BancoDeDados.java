@@ -31,8 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <pre>{@code
  * try (BancoDeDados banco = BancoDeDados.emArquivo(Path.of("spd-desktop.db"))) {
- *     Repositorio<Imovel> imoveis = banco.repositorio(Imovel.class);
- *     imoveis.inserir(new Imovel("Casa"));
+ *     Repositorio<Estacao> estacoes = banco.repositorio(Estacao.class);
+ *     estacoes.inserir(new Estacao("GO-01", "Goiânia", -16.68, -49.25, TipoEstacao.CAMERA_ALL_SKY));
  * }
  * }</pre>
  */

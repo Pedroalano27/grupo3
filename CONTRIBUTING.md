@@ -21,12 +21,12 @@ Confira depois do primeiro commit: `git log -1 --format="%an <%ae>"`.
 1. **Issue.** Toda tarefa começa como issue (modelo *Tarefa*), com responsável, prazo e o
    marco (*Etapa 1* ou *Etapa 2*). As issues alimentam a Seção 3 do relatório.
 2. **Branch** a partir da `main` atualizada, com o número da issue:
-   `feat/12-cadastro-de-imovel`, `docs/7-diagrama-de-classes`, `test/15-repositorio-imovel`.
+   `feat/12-cadastro-de-estacao`, `docs/7-diagrama-de-classes`, `test/15-repositorio-evento`.
 3. **Commits pequenos**, cada um com uma mudança que se explica sozinha, no formato
    [Conventional Commits](https://www.conventionalcommits.org/pt-br/), em português:
 
    ```
-   feat(desktop): tela de cadastro de imóvel (#12)
+   feat(desktop): tela de cadastro de estações (#12)
    fix(api): preservar criadoEm ao atualizar (#18)
    test(desktop): conflito de versão no Repositorio (#15)
    docs: diagrama de sequência da integração (#7)
@@ -57,30 +57,36 @@ o check **CI** passando.
 
 ## 4. Como adicionar uma entidade
 
-Exemplo com uma entidade `Imovel`. O mesmo UUID identifica o imóvel nos dois bancos.
+Exemplo com uma versão reduzida da `Investigacao`, que referencia um `Evento`. O mesmo UUID
+identifica a investigação nos dois bancos. As classes completas estão em
+`desktop/.../modelo` e `api/.../modelo`.
 
 ### No desktop (ORMLite + SQLite)
 
 ```java
-@DatabaseTable(tableName = "imovel")
-public class Imovel extends EntidadeBase {
+@DatabaseTable(tableName = "investigacao")
+public class Investigacao extends EntidadeBase {
 
     @DatabaseField(canBeNull = false)
     private String titulo;
 
     // N:1 com restrição de chave estrangeira de verdade no SQLite
-    @DatabaseField(foreign = true, columnName = "proprietario_id",
-            columnDefinition = "VARCHAR(36) NOT NULL REFERENCES proprietario(id) ON DELETE RESTRICT")
-    private Proprietario proprietario;
+    @DatabaseField(foreign = true, columnName = "evento_id",
+            columnDefinition = "VARCHAR(36) NOT NULL REFERENCES evento(id) ON DELETE RESTRICT")
+    private Evento evento;
 
-    Imovel() { }   // exigido pelo ORMLite
+    public Investigacao() { }   // exigido pelo ORMLite
 }
 ```
 
 ```java
-Repositorio<Imovel> imoveis = banco.repositorio(Imovel.class);   // cria a tabela se preciso
-imoveis.inserir(new Imovel(...));
+Repositorio<Investigacao> investigacoes = banco.repositorio(Investigacao.class);
+investigacoes.inserir(new Investigacao("Bólido de 30/11", evento, Instant.now()));
 ```
+
+As regras que dependem de outras tabelas (por exemplo "a investigação tem exatamente um líder")
+ficam no serviço da entidade, em `desktop/.../servico`, e a aba da tela é uma subclasse de
+`ControladorCrudFx` em `desktop/.../controller`.
 
 Modelos prontos para copiar: `CategoriaTeste` e `ItemTeste` em
 `desktop/src/test/java/.../persistencia` (relação 1:N com chave estrangeira).
@@ -100,25 +106,27 @@ Cuidados no desktop:
 Quatro arquivos, todos curtos. Modelos em `api/src/test/java/.../exemplo`:
 
 ```java
-@Document("imoveis")
-public class Imovel extends DocumentoBase { @NotBlank private String titulo; /* get/set */ }
+@Document("pesquisadores")
+public class Pesquisador extends DocumentoBase { @NotBlank private String nome; /* get/set */ }
 
-public interface RepositorioImovel extends MongoRepository<Imovel, String> { }
+public interface RepositorioPesquisador extends MongoRepository<Pesquisador, String> { }
 
 @Service
-public class ServicoImovel extends ServicoCrud<Imovel> {
-    public ServicoImovel(RepositorioImovel r) { super(r, "Imovel"); }
+public class ServicoPesquisador extends ServicoCrud<Pesquisador> {
+    public ServicoPesquisador(RepositorioPesquisador r) { super(r, "Pesquisador"); }
 }
 
 @RestController
-@RequestMapping("/api/imoveis")
-public class ControladorImovel extends ControladorCrud<Imovel> {
-    public ControladorImovel(ServicoImovel s) { super(s); }
+@RequestMapping("/api/pesquisadores")
+public class ControladorPesquisador extends ControladorCrud<Pesquisador> {
+    public ControladorPesquisador(ServicoPesquisador s) { super(s); }
 }
 ```
 
-Com isso a API ganha `GET/POST /api/imoveis` e `GET/PUT/DELETE /api/imoveis/{id}`, com
-validação, controle de versão e erros padronizados.
+Com isso a API ganha `GET/POST /api/pesquisadores` e `GET/PUT/DELETE /api/pesquisadores/{id}`,
+com validação, controle de versão e erros padronizados. Consultas próprias entram na subclasse
+do controlador (veja `ControladorEstacao`, com `/api/estacoes/proximas`), e as regras que
+olham outras coleções, no serviço (veja `ServicoPesquisador.verificarRemocao`).
 
 ## 5. Para o relatório individual
 

@@ -23,7 +23,7 @@ class RedisListenerServerTest {
     @Test
     @DisplayName("mensagem válida chega ao processador")
     void mensagemValida() {
-        CrudOperation op = CrudOperation.create("Imovel", Source.BD1, "id-1", "{\"titulo\":\"Casa\"}");
+        CrudOperation op = CrudOperation.create("Pesquisador", Source.BD1, "id-1", "{\"nome\":\"Ana\"}");
 
         servidor.tratarMensagem(CrudOperationCodec.toJson(op));
 
@@ -37,7 +37,7 @@ class RedisListenerServerTest {
     void mensagemInvalida() {
         assertThatCode(() -> {
             servidor.tratarMensagem("não é json");
-            servidor.tratarMensagem("{\"entity\":\"Imovel\",\"operation\":\"READ\"}");
+            servidor.tratarMensagem("{\"entity\":\"Pesquisador\",\"operation\":\"READ\"}");
             servidor.tratarMensagem("");
         }).doesNotThrowAnyException();
 
@@ -56,8 +56,8 @@ class RedisListenerServerTest {
             ok.add(op.entityId());
         });
 
-        comFalha.tratarMensagem(CrudOperationCodec.toJson(CrudOperation.delete("Imovel", Source.BD1, "ruim")));
-        comFalha.tratarMensagem(CrudOperationCodec.toJson(CrudOperation.delete("Imovel", Source.BD1, "bom")));
+        comFalha.tratarMensagem(CrudOperationCodec.toJson(CrudOperation.delete("Pesquisador", Source.BD1, "ruim")));
+        comFalha.tratarMensagem(CrudOperationCodec.toJson(CrudOperation.delete("Pesquisador", Source.BD1, "bom")));
 
         assertThat(ok).containsExactly("bom");
         assertThat(comFalha.getFalhas()).isEqualTo(1);
@@ -75,7 +75,7 @@ class RedisListenerServerTest {
     @Test
     @DisplayName("ProcessadorDeLog aceita qualquer operação válida")
     void processadorDeLog() {
-        assertThatCode(() -> new ProcessadorDeLog().processar(CrudOperation.delete("Imovel", Source.BD2, "id")))
+        assertThatCode(() -> new ProcessadorDeLog().processar(CrudOperation.delete("Pesquisador", Source.BD2, "id")))
                 .doesNotThrowAnyException();
     }
 }

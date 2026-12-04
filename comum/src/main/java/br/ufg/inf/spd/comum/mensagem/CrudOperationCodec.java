@@ -16,7 +16,7 @@ import java.util.Objects;
  *
  * <p>Formato produzido:</p>
  * <pre>{@code
- * {"entity":"Imovel","operation":"CREATE","source":"BD1",
+ * {"entity":"Pesquisador","operation":"CREATE","source":"BD1",
  *  "entityId":"3f2a...","data":"{\"titulo\":\"Casa\"}","timestamp":"2026-11-25T23:10:00.123Z"}
  * }</pre>
  *

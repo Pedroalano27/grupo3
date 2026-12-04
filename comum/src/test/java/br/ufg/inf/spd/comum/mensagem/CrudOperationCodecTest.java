@@ -20,7 +20,7 @@ class CrudOperationCodecTest {
     @DisplayName("ida e volta preserva todos os campos")
     void idaEVolta() {
         CrudOperation original = new CrudOperation(
-                "Imovel", OperationType.UPDATE, Source.BD1, ID, "{\"titulo\":\"Casa\"}", INSTANTE);
+                "Pesquisador", OperationType.UPDATE, Source.BD1, ID, "{\"nome\":\"Ana\"}", INSTANTE);
 
         CrudOperation lida = CrudOperationCodec.fromJson(CrudOperationCodec.toJson(original));
 
@@ -30,12 +30,12 @@ class CrudOperationCodecTest {
     @Test
     @DisplayName("gera os campos do tutorial com enums por nome e data ISO-8601")
     void formatoDoJson() {
-        CrudOperation op = new CrudOperation("Imovel", OperationType.CREATE, Source.BD2, ID, "{}", INSTANTE);
+        CrudOperation op = new CrudOperation("Pesquisador", OperationType.CREATE, Source.BD2, ID, "{}", INSTANTE);
 
         String json = CrudOperationCodec.toJson(op);
 
         assertThat(json)
-                .contains("\"entity\":\"Imovel\"")
+                .contains("\"entity\":\"Pesquisador\"")
                 .contains("\"operation\":\"CREATE\"")
                 .contains("\"source\":\"BD2\"")
                 .contains("\"entityId\":\"" + ID + "\"")
@@ -47,7 +47,7 @@ class CrudOperationCodecTest {
     @DisplayName("DELETE sem data é aceito")
     void deleteSemData() {
         String json = """
-                {"entity":"Imovel","operation":"DELETE","source":"BD1",
+                {"entity":"Pesquisador","operation":"DELETE","source":"BD1",
                  "entityId":"%s","timestamp":"2026-11-25T23:10:00Z"}
                 """.formatted(ID);
 
@@ -61,7 +61,7 @@ class CrudOperationCodecTest {
     @DisplayName("campos extras são ignorados")
     void camposExtrasIgnorados() {
         String json = """
-                {"id":1,"entity":"Imovel","operation":"DELETE","source":"BD1",
+                {"id":1,"entity":"Pesquisador","operation":"DELETE","source":"BD1",
                  "entityId":"%s","timestamp":"2026-11-25T23:10:00Z","versao":3}
                 """.formatted(ID);
 
@@ -75,11 +75,11 @@ class CrudOperationCodecTest {
             "null",
             "isto não é json",
             "[1, 2, 3]",
-            "{\"entity\":\"Imovel\"}",
-            "{\"entity\":\"Imovel\",\"operation\":\"READ\",\"source\":\"BD1\",\"entityId\":\"x\",\"timestamp\":\"2026-11-25T23:10:00Z\"}",
-            "{\"entity\":\"Imovel\",\"operation\":\"DELETE\",\"source\":\"BD9\",\"entityId\":\"x\",\"timestamp\":\"2026-11-25T23:10:00Z\"}",
-            "{\"entity\":\"Imovel\",\"operation\":\"DELETE\",\"source\":\"BD1\",\"entityId\":\"x\",\"timestamp\":\"ontem\"}",
-            "{\"entity\":\"Imovel\",\"operation\":\"CREATE\",\"source\":\"BD1\",\"entityId\":\"x\",\"timestamp\":\"2026-11-25T23:10:00Z\"}"
+            "{\"entity\":\"Pesquisador\"}",
+            "{\"entity\":\"Pesquisador\",\"operation\":\"READ\",\"source\":\"BD1\",\"entityId\":\"x\",\"timestamp\":\"2026-11-25T23:10:00Z\"}",
+            "{\"entity\":\"Pesquisador\",\"operation\":\"DELETE\",\"source\":\"BD9\",\"entityId\":\"x\",\"timestamp\":\"2026-11-25T23:10:00Z\"}",
+            "{\"entity\":\"Pesquisador\",\"operation\":\"DELETE\",\"source\":\"BD1\",\"entityId\":\"x\",\"timestamp\":\"ontem\"}",
+            "{\"entity\":\"Pesquisador\",\"operation\":\"CREATE\",\"source\":\"BD1\",\"entityId\":\"x\",\"timestamp\":\"2026-11-25T23:10:00Z\"}"
     })
     @DisplayName("rejeita mensagens inválidas com InvalidMessageException")
     void rejeitaMensagensInvalidas(String json) {
@@ -97,7 +97,7 @@ class CrudOperationCodecTest {
     @Test
     @DisplayName("data de entidade com Instant faz ida e volta")
     void dataComInstant() {
-        Exemplo exemplo = new Exemplo("Casa", 350_000L, INSTANTE);
+        Exemplo exemplo = new Exemplo("GO-01", -16.68, INSTANTE);
 
         String data = CrudOperationCodec.dataToJson(exemplo);
         Exemplo lido = CrudOperationCodec.dataFromJson(data, Exemplo.class);
@@ -109,12 +109,12 @@ class CrudOperationCodecTest {
     @Test
     @DisplayName("data inválido gera InvalidMessageException")
     void dataInvalido() {
-        assertThatThrownBy(() -> CrudOperationCodec.dataFromJson("{\"preco\":\"caro\"}", Exemplo.class))
+        assertThatThrownBy(() -> CrudOperationCodec.dataFromJson("{\"latitude\":\"sul\"}", Exemplo.class))
                 .isInstanceOf(InvalidMessageException.class)
                 .hasMessageContaining("Exemplo");
     }
 
     /** Entidade mínima para testar o campo data. */
-    record Exemplo(String titulo, long preco, Instant criadoEm) {
+    record Exemplo(String codigo, double latitude, Instant criadoEm) {
     }
 }

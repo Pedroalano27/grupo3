@@ -191,8 +191,8 @@ public class Repositorio<T extends EntidadeBase> {
      * DAO do ORMLite, para consultas específicas da entidade.
      *
      * <pre>{@code
-     * List<Imovel> baratos = repositorio.dao().queryBuilder()
-     *         .where().le("preco", 300_000).query();
+     * List<Estacao> ativas = repositorio.dao().queryBuilder()
+     *         .where().eq("ativa", true).query();
      * }</pre>
      *
      * @return o DAO

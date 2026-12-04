@@ -22,12 +22,12 @@ import java.util.Objects;
  *
  * <p>Exemplo de entidade do domínio:</p>
  * <pre>{@code
- * @DatabaseTable(tableName = "imovel")
- * public class Imovel extends EntidadeBase {
+ * @DatabaseTable(tableName = "pesquisador")
+ * public class Pesquisador extends EntidadeBase {
  *     @DatabaseField(canBeNull = false)
- *     private String titulo;
+ *     private String nome;
  *
- *     Imovel() { }  // exigido pelo ORMLite
+ *     public Pesquisador() { }  // exigido pelo ORMLite
  * }
  * }</pre>
  *

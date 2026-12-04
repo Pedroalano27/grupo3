@@ -18,7 +18,7 @@ import java.util.Objects;
  *
  * <pre>{@code
  * try (Publisher publisher = new RedisPublisher()) {
- *     publisher.publishOperation(CrudOperation.delete("Imovel", Source.BD1, id));
+ *     publisher.publishOperation(CrudOperation.delete("Pesquisador", Source.BD1, id));
  * }
  * }</pre>
  */

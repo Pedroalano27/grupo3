@@ -11,7 +11,7 @@ public class RecursoNaoEncontradoException extends RuntimeException {
     /**
      * Cria a exceção.
      *
-     * @param recurso nome do recurso (por exemplo {@code "Imovel"})
+     * @param recurso nome do recurso (por exemplo {@code "Pesquisador"})
      * @param id      identificador procurado
      */
     public RecursoNaoEncontradoException(String recurso, String id) {

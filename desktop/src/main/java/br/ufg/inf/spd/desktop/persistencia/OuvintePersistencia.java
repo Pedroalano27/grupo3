@@ -11,8 +11,8 @@ import br.ufg.inf.spd.comum.mensagem.OperationType;
  * repositório precise conhecer o Redis.</p>
  *
  * <pre>{@code
- * repositorio.adicionarOuvinte((operacao, imovel) ->
- *         publisher.publishOperation(paraMensagem(operacao, imovel)));
+ * repositorio.adicionarOuvinte((operacao, entidade) ->
+ *         publisher.publishOperation(paraMensagem(operacao, entidade)));
  * }</pre>
  *
  * @param <T> tipo da entidade

@@ -63,7 +63,7 @@ class IntegracaoRedisTest {
     @Test
     @DisplayName("a operação publicada chega intacta ao processador")
     void operacaoChega() throws InterruptedException {
-        CrudOperation enviada = CrudOperation.create("Imovel", Source.BD1, "id-1", "{\"titulo\":\"Casa\"}");
+        CrudOperation enviada = CrudOperation.create("Pesquisador", Source.BD1, "id-1", "{\"nome\":\"Ana\"}");
 
         long assinantes = publisher.publishOperation(enviada);
         CrudOperation recebida = recebidas.poll(ESPERA.toMillis(), TimeUnit.MILLISECONDS);
@@ -77,7 +77,7 @@ class IntegracaoRedisTest {
     @DisplayName("várias operações chegam na ordem de publicação")
     void ordemPreservada() throws InterruptedException {
         for (int i = 0; i < 20; i++) {
-            publisher.publishOperation(CrudOperation.delete("Imovel", Source.BD2, "id-" + i));
+            publisher.publishOperation(CrudOperation.delete("Pesquisador", Source.BD2, "id-" + i));
         }
 
         for (int i = 0; i < 20; i++) {
@@ -96,7 +96,7 @@ class IntegracaoRedisTest {
         } finally {
             cliente.shutdown();
         }
-        CrudOperation valida = CrudOperation.delete("Imovel", Source.BD1, "depois-do-lixo");
+        CrudOperation valida = CrudOperation.delete("Pesquisador", Source.BD1, "depois-do-lixo");
         publisher.publishOperation(valida);
 
         assertThat(recebidas.poll(ESPERA.toMillis(), TimeUnit.MILLISECONDS)).isEqualTo(valida);
@@ -108,7 +108,7 @@ class IntegracaoRedisTest {
     void semAssinantes() {
         servidor.close();
 
-        assertThat(publisher.publishOperation(CrudOperation.delete("Imovel", Source.BD1, "x"))).isZero();
+        assertThat(publisher.publishOperation(CrudOperation.delete("Pesquisador", Source.BD1, "x"))).isZero();
         assertThat(servidor.isRunning()).isFalse();
     }
 
