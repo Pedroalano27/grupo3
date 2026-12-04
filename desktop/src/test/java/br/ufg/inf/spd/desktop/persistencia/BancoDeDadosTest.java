@@ -5,8 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("BancoDeDados")
@@ -122,6 +125,83 @@ class BancoDeDadosTest {
             assertThatThrownBy(() -> banco.emTransacao(() -> {
                 throw new java.io.IOException("disco cheio");
             })).isInstanceOf(PersistenciaException.class).hasMessageContaining("transação desfeita");
+        }
+    }
+
+    @Test
+    @DisplayName("aposConfirmar: fora de transação roda na hora; dentro, só depois do commit da externa")
+    void aposConfirmarDepoisDoCommit() {
+        try (BancoDeDados banco = BancoDeDados.emMemoria()) {
+            Repositorio<CategoriaTeste> categorias = banco.repositorio(CategoriaTeste.class);
+            List<String> rodadas = new ArrayList<>();
+
+            banco.aposConfirmar(() -> rodadas.add("fora"));
+            assertThat(rodadas).containsExactly("fora");
+
+            banco.emTransacao(() -> {
+                categorias.inserir(new CategoriaTeste("Casas"));
+                banco.aposConfirmar("a", () -> rodadas.add("a1"));
+                banco.aposConfirmar("b", () -> rodadas.add("b"));
+                banco.emTransacao(() -> {
+                    banco.aposConfirmar("a", () -> rodadas.add("a2"));
+                    return null;
+                });
+                assertThat(rodadas).as("nada roda antes do commit").containsExactly("fora");
+                return null;
+            });
+
+            assertThat(rodadas).as("a mesma chave substitui e mantém a posição")
+                    .containsExactly("fora", "a2", "b");
+        }
+    }
+
+    @Test
+    @DisplayName("aposConfirmar: transação desfeita descarta as ações; a interna desfeita descarta só as dela")
+    void aposConfirmarNoRollback() {
+        try (BancoDeDados banco = BancoDeDados.emMemoria()) {
+            Repositorio<CategoriaTeste> categorias = banco.repositorio(CategoriaTeste.class);
+            List<String> rodadas = new ArrayList<>();
+
+            assertThatThrownBy(() -> banco.emTransacao(() -> {
+                categorias.inserir(new CategoriaTeste("Casas"));
+                banco.aposConfirmar(() -> rodadas.add("desfeita"));
+                categorias.inserir(new CategoriaTeste("Casas"));
+                return null;
+            })).isInstanceOf(PersistenciaException.class);
+            assertThat(rodadas).isEmpty();
+
+            banco.emTransacao(() -> {
+                banco.aposConfirmar("x", () -> rodadas.add("externa"));
+                try {
+                    banco.emTransacao(() -> {
+                        banco.aposConfirmar("x", () -> rodadas.add("interna"));
+                        banco.aposConfirmar(() -> rodadas.add("so-interna"));
+                        throw new IllegalStateException("falha na interna");
+                    });
+                } catch (IllegalStateException esperado) {
+                    // a externa segue
+                }
+                return null;
+            });
+            assertThat(rodadas).containsExactly("externa");
+        }
+    }
+
+    @Test
+    @DisplayName("aposConfirmar: a falha de uma ação vai para o log e não impede as outras")
+    void aposConfirmarComFalha() {
+        try (BancoDeDados banco = BancoDeDados.emMemoria()) {
+            List<String> rodadas = new ArrayList<>();
+
+            assertThatCode(() -> banco.emTransacao(() -> {
+                banco.aposConfirmar(() -> {
+                    throw new IllegalStateException("Redis fora do ar");
+                });
+                banco.aposConfirmar(() -> rodadas.add("segunda"));
+                return null;
+            })).doesNotThrowAnyException();
+
+            assertThat(rodadas).containsExactly("segunda");
         }
     }
 
