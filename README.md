@@ -86,26 +86,31 @@ Configuração por variável de ambiente:
 | `PORT` | `8080` | api |
 
 O desktop e o integrador precisam abrir o **mesmo arquivo** SQLite. Se trocar o banco com
-`SPD_DB`, defina a variável com o mesmo caminho nos dois terminais (`$env:SPD_DB =
-"C:\dadosstrotrace.db"`). Os dois mostram no log o caminho absoluto que abriram. Pela IDE,
-a opção de VM `-Dspd.db=...` tem prioridade sobre a variável.
+`SPD_DB`, defina a variável com o mesmo caminho **absoluto** nos dois terminais (`$env:SPD_DB =
+"C:\dadosstrotrace.db"`). Um caminho relativo apontaria para arquivos diferentes, porque o
+desktop roda na pasta `desktop` e o integrador na raiz do projeto. Os dois mostram no log o
+caminho absoluto que abriram. Pela IDE, a opção de VM `-Dspd.db=...` tem prioridade sobre a
+variável.
 
 Com o Redis fora do ar, o desktop e a API continuam gravando e avisam no log que a operação
-não foi publicada. Para não publicar nada, use `-Dspd.publicar=false` no desktop ou
-`SPD_PUBLICAR=false` na API.
+não foi publicada. Para não publicar nada, use `SPD_PUBLICAR=false` na API ou, pela IDE, a
+opção de VM `-Dspd.publicar=false` no desktop.
 
 ### Testar a integração
 
 Com os três rodando:
 
-1. **Desktop → API.** Na aba Pesquisadores do desktop, cadastre um pesquisador. Ele aparece em
-   `GET /api/pesquisadores` pelo Swagger, com o mesmo `id`, a mesma `versao` e as mesmas datas.
+1. **Desktop → API.** No desktop, cadastre dois pesquisadores (aba Pesquisadores) e um evento
+   (aba Eventos). Eles aparecem em `GET /api/pesquisadores` e `GET /api/eventos` pelo Swagger,
+   com o mesmo `id`, a mesma `versao` e as mesmas datas.
 2. **API → desktop.** Pelo Swagger, crie uma estação com `POST /api/estacoes`. No desktop,
    clique em **Recarregar** na aba Estações: a tela não se atualiza sozinha.
-3. **Investigação inteira.** No desktop, abra uma investigação com líder, analista e laudo.
-   Ela chega à API como um documento só, com `participantes` e `laudo` embutidos.
-4. **Remoção.** Exclua o pesquisador pelo Swagger (`DELETE /api/pesquisadores/{id}`) e
-   recarregue a aba no desktop.
+3. **Investigação inteira.** Na aba Investigações do desktop, abra uma investigação do evento do
+   passo 1, com um pesquisador como líder, o outro como analista, e emita o laudo. Ela chega a
+   `GET /api/investigacoes` como um documento só, com `participantes` e `laudo` embutidos.
+4. **Remoção.** Exclua pelo Swagger a estação do passo 2 (`DELETE /api/estacoes/{id}`) e
+   recarregue a aba Estações no desktop: ela sumiu. Um registro ainda referenciado, como um
+   pesquisador da equipe do passo 3, não pode ser excluído (`409`).
 5. **Falhas.** O log do integrador mostra cada operação aplicada, descartada (mais antiga que
    a do destino) ou reagendada. As filas ficam no Redis:
 

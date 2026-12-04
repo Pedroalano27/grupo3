@@ -118,10 +118,11 @@ Por pacote: no desktop, `persistencia` 94%, `integracao` 95%, `servico` 86%, `mo
 **Ensaio manual da integração (2026-12-04).** Desktop, API e integrador rodando juntos pelo
 `executar.ps1`, com um arquivo SQLite e um banco MongoDB separados só para o ensaio:
 
-- um roteiro de 31 chamadas à API (criar e alterar nas cinco raízes, laudo pelo subrecurso e
-  os erros `400`, `409` e `422`) deixou os dois bancos com as mesmas contagens. Os erros não
-  publicaram nada, e as filas `crud-retry` e `crud-dlq` terminaram vazias. Numa segunda
-  rodada, de 40 chamadas, as remoções feitas na API também chegaram ao SQLite;
+- um roteiro de 31 chamadas à API (cadastros nas cinco raízes, uma edição, o laudo pelo
+  subrecurso, as consultas próprias e os erros `400`, `409` e `422`) publicou 9 mensagens, uma
+  por gravação, e deixou os dois bancos com as mesmas contagens. Os erros não publicaram nada,
+  e as filas `crud-retry` e `crud-dlq` terminaram vazias. Numa segunda rodada, de 40 chamadas,
+  as remoções feitas na API também chegaram ao SQLite;
 - pela janela do desktop, uma investigação com líder, analista e laudo chegou à API como um
   único `CREATE`, com a mesma versão e o mesmo `atualizadoEm`;
 - com o Redis parado no meio do ensaio, a API continuou respondendo e avisou no log que a
