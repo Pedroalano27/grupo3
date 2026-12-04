@@ -29,7 +29,10 @@ queue "Redis\ncanal crud-channel" as redis
 package "integrador" {
   [RedisListenerServer] as listener
   [ProcessadorDeOperacao] as processador
+  [Transformadores\nBD1 <-> BD2] as transformadores
 }
+
+queue "Redis\nfilas crud-retry\ne crud-dlq" as retry
 
 package "api (Spring Boot)" {
   [ControladorCrud<T>\n(REST)] as rest
@@ -57,8 +60,10 @@ publisher -down-> redis : PUBLISH
 redis -down-> listener : SUBSCRIBE
 listener .up.> contrato : valida
 listener -down-> processador
-processador .left.> sqlite : aplica (etapa 2)
-processador .right.> mongodb : aplica (etapa 2)
+processador .left.> retry : reagenda\n(etapa 2)
+processador .down.> transformadores : converte (etapa 2)
+transformadores .left.> sqlite : aplica (etapa 2)
+transformadores .right.> mongodb : aplica (etapa 2)
 
 legend bottom
   linha cheia: implementado na etapa 1

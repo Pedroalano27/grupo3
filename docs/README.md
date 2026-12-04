@@ -1,15 +1,15 @@
 # Documentação do projeto
 
-Cada seção pedida na etapa 1 tem um arquivo. O que já está escrito vale para qualquer tema.
-Os trechos marcados com **[TEMA]** dependem do tema e ficam para depois da escolha.
+Cada seção pedida na etapa 1 tem um arquivo. O tema é o **AstroTrace**: registro e
+investigação de meteoros, bólidos e reentradas de detritos espaciais.
 
 | Seção | Arquivo | Situação |
 |---|---|---|
-| 1. Introdução | [01-introducao.md](01-introducao.md) | contexto técnico escrito; problema e motivação: **[TEMA]** |
-| 2. Plano | [02-plano.md](02-plano.md) | tecnologias e objetivos técnicos escritos; objetivo geral: **[TEMA]** |
-| 3. Divisão de tarefas | [03-divisao-de-tarefas.md](03-divisao-de-tarefas.md) | processo e backlog inicial escritos; responsáveis e prazos: grupo |
-| 4. Modelagem | [04-modelagem.md](04-modelagem.md) | componentes, sequência e classes base prontos; classes do domínio: **[TEMA]** |
-| 5. Documentação de código | [05-documentacao-de-codigo.md](05-documentacao-de-codigo.md) | pronto para o esqueleto |
+| 1. Introdução | [01-introducao.md](01-introducao.md) | contexto técnico, problema do AstroTrace, entidades e motivação |
+| 2. Plano | [02-plano.md](02-plano.md) | objetivo geral, objetivos técnicos e funcionais, tecnologias |
+| 3. Divisão de tarefas | [03-divisao-de-tarefas.md](03-divisao-de-tarefas.md) | membros, issues com responsáveis e prazos, cronograma |
+| 4. Modelagem | [04-modelagem.md](04-modelagem.md) | componentes, sequência (observação de câmera da API ao SQLite), classes base e classes do domínio com o mapeamento de cada relação |
+| 5. Documentação de código | [05-documentacao-de-codigo.md](05-documentacao-de-codigo.md) | instalação, pacotes do domínio, JavaDoc e erros da API |
 | 6. Testes unitários | [06-testes.md](06-testes.md) | pronto para o esqueleto |
 | Decisões de projeto | [decisoes.md](decisoes.md) | 11 decisões registradas |
 
