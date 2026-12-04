@@ -7,9 +7,9 @@ Os testes seguem três níveis, do mais rápido ao mais completo:
 | Nível | Infraestrutura | Exemplo |
 |---|---|---|
 | **Unidade** | nenhuma: objetos em memória e dublês (Mockito) | `CrudOperationTest`, `ServicoCrudTest`, `RedisListenerServerTest` |
-| **Persistência embutida** | SQLite em memória (`jdbc:sqlite::memory:`), um banco novo por teste | `RepositorioTest`, `BancoDeDadosTest` |
-| **Fatia web** | Spring MVC sem servidor e sem banco (`@WebMvcTest`) | `ControladorCrudTest` |
-| **Integração** | MongoDB e Redis reais em contêineres (Testcontainers) | `MongoIntegracaoTest`, `IntegracaoRedisTest` |
+| **Persistência embutida** | SQLite em memória (`jdbc:sqlite::memory:`), um banco novo por teste | `RepositorioTest`, `ServicosCadastroTest`, `ServicoInvestigacaoTest` |
+| **Fatia web** | Spring MVC sem servidor e sem banco (`@WebMvcTest`) | `ControladorCrudTest`, `ControladorEstacaoTest` |
+| **Integração** | MongoDB e Redis reais em contêineres (Testcontainers) | `ConsultasDominioMongoTest`, `IntegracaoRedisTest` |
 
 Princípios:
 
@@ -54,6 +54,9 @@ Princípios:
 | `BancoDeDadosTest` | `foreign_keys` ligado; diagnóstico; cache de repositórios; persistência em arquivo com espaço no caminho; transação confirmada, desfeita com exceção original e com exceção verificada; URL inválida |
 | `InstantPersisterTest` | formato fixo em UTC; leitura com e sem fração; ordem do texto igual à cronológica |
 | `EntidadeBaseTest` | igualdade por classe e id; `toString` |
+| `ConversoresTest` | decimal com vírgula ou ponto e recusa de milhar e notação científica; data local de Brasília convertida para UTC e de volta; data inexistente recusada; `Validacao` guarda o primeiro erro de cada campo |
+| `ServicosCadastroTest` | regras de cada cadastro (e-mail, faixa de latitude, período e posição do evento, campos por tipo da observação); e-mail repetido vindo do `UNIQUE`, traduzido, com o id de volta a nulo; conflito de versão ao abrir para edição; exclusão bloqueada por referência; chave estrangeira e `CHECK` do banco como última garantia, com o `RESTRICT` chegando como `SQLITE_CONSTRAINT_TRIGGER` |
+| `ServicoInvestigacaoTest` | investigação, equipe e laudo criados juntos; regras da equipe; troca de líder num só salvar mantendo os UUIDs e subindo a versão da raiz; índice parcial do líder traduzido; remoção de membro e de laudo; tudo ou nada quando o laudo falha dentro da transação; exclusão em cascata |
 | `EsquemaDominioTest` | as 7 tabelas e os índices extras; `inicializar` repetido; tabela filha sem a mãe falha ("no such table"); `NOT NULL`, `UNIQUE` e `CHECK` escritos no `columnDefinition` (e-mail, latitude, período e posição do evento, campos por tipo e URL da observação, confiança e laudo único, participação repetida, segundo LÍDER); `RESTRICT` entre agregados; `CASCADE` da investigação para laudo e participações |
 
 ### api
@@ -64,8 +67,11 @@ Princípios:
 | `GeradorDeIdTest` | UUID gerado para id nulo, vazio ou em branco; id informado mantido |
 | `ControladorCrudTest` | os 5 endpoints; `201` com `Location`; `400` com erros por campo; JSON mal formado; `404`, `409` (versão, id repetido, recurso em uso) e `422` (referência inexistente) em Problem Details |
 | `ModeloJsonTest` | JSON do domínio com o Jackson da aplicação: `tipo` escolhe a subclasse da observação; tipo desconhecido recusado; `localizacao` e regras de validação fora do JSON; `laudo` só de leitura |
-| `ApiApplicationTest` | contexto completo sobe sem MongoDB; OpenAPI lista os endpoints; Swagger UI publicada |
+| `ServicosDominioTest` | integridade nos serviços das cinco raízes com repositórios simulados: remoção recusada enquanto houver referência (409); referência inexistente apontada no campo (422, inclusive `participantes[i].pesquisadorId`); `PUT` da investigação preserva o laudo e os ids da equipe; laudo gravado e removido pela raiz |
+| `ControladorPesquisadorTest`, `ControladorEstacaoTest`, `ControladorEventoTest`, `ControladorObservacaoTest`, `ControladorInvestigacaoTest` | consultas próprias de cada raiz e seus filtros; `400` "Parâmetro inválido" para parâmetro desconhecido, número mal escrito, faixa, enumeração, data fora do ISO-8601 e período invertido; regras do corpo (líder único, URL do vídeo, fim depois do início); subrecurso do laudo |
+| `ApiApplicationTest` | contexto completo sobe sem MongoDB; OpenAPI lista os endpoints, as consultas próprias e o subrecurso do laudo; Swagger UI publicada |
 | `MongoIntegracaoTest` | **MongoDB 8 real**: auditoria e versão; UUID também via `repository.save`; conflito de versão; id repetido não sobrescreve; consulta derivada; ciclo REST completo; `/actuator/health` |
+| `ConsultasDominioMongoTest` | **MongoDB 8 real**: cada consulta própria (estação a 9 km dentro e a 11 km fora de um raio de 10 km, janela de tempo, período, campo embutido); laudo pela raiz com a versão subindo; remoções recusadas; fluxo HTTP com `422` e `409` |
 | `ModeloDominioMongoTest` | **MongoDB 8 real**: índices criados na partida (únicos, 2dsphere, composto sem duplicata, `participantes.pesquisadorId`); e-mail repetido; GeoJSON em [longitude, latitude]; coleção polimórfica (`_class` e `tipo`) e leitura pelo apelido; ids das partes embutidas; métodos `exists...` |
 
 ### integrador
@@ -79,6 +85,9 @@ Princípios:
 
 Atualize esta tabela a cada entrega com a saída de `.\mvnw.cmd verify` e os relatórios do
 JaCoCo.
+
+Etapa 1: a registrar com o `verify` da `main` depois que os PRs de código e de testes das
+cinco raízes entrarem.
 
 Esqueleto, 2026-11-25, Windows 11, JDK 21, Docker 29:
 
