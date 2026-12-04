@@ -80,10 +80,23 @@ Todos os erros seguem o formato **Problem Details** (RFC 9457):
 | id inexistente | 404 | Recurso não encontrado |
 | campos inválidos (Bean Validation) | 400 | Dados inválidos (com o mapa `erros` por campo) |
 | JSON mal formado | 400 | Bad Request |
+| filtro de consulta inválido (`raioKm=abc`, `de` depois de `ate`, status desconhecido) | 400 | Parâmetro inválido (com a propriedade `parametro`) |
 | `versao` desatualizada no `PUT` | 409 | Conflito de versão |
 | id, e-mail ou código repetido | 409 | Recurso já existe |
 | exclusão de registro ainda referenciado | 409 | Recurso em uso |
 | referência a um registro que não existe | 422 | Referência inválida |
+
+Além do CRUD (`GET/POST /api/<recurso>` e `GET/PUT/DELETE /api/<recurso>/{id}`), cada raiz tem
+uma consulta própria:
+
+| Endpoint | O que devolve |
+|---|---|
+| `GET /api/pesquisadores?instituicao=` | pesquisadores da instituição, por nome |
+| `GET /api/estacoes/proximas?lat&lon&raioKm` | estações dentro do raio (até 2000 km), da mais próxima para a mais distante |
+| `GET /api/eventos?status&de&ate` | eventos filtrados por situação e período, do mais recente para o mais antigo |
+| `GET /api/observacoes/proximas?lat&lon&raioKm&de&ate` | relatos próximos no espaço e no tempo, candidatos ao mesmo evento |
+| `GET /api/investigacoes?pesquisadorId=` | investigações de que o pesquisador participa |
+| `GET/PUT/DELETE /api/investigacoes/{id}/laudo` | o laudo da investigação, gravado pela raiz |
 
 ## 5.5 Markdown e diagramas
 

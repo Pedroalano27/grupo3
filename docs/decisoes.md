@@ -101,13 +101,19 @@ uma parte chega antes da investigação a que pertence.
 - No SQLite, um índice único parcial garante no máximo um LÍDER por investigação, e apagar a
   investigação apaga em cascata o laudo e as participações.
 
-**Ainda a fazer (issues #19 a #21).**
+**Como ficou na etapa 1.**
 
-- O subrecurso `/api/investigacoes/{id}/laudo`, que lê a investigação, troca o laudo e chama
-  `save()`, para a alteração passar pela versão e pela auditoria da raiz.
-- A regra "pelo menos um LÍDER", nos serviços dos dois lados.
-- No desktop, um serviço que grava raiz e partes numa transação e sobe a versão da raiz. A
-  publicação dessas gravações deve sair só depois do commit, como pede D6.
+- O subrecurso `GET/PUT/DELETE /api/investigacoes/{id}/laudo` lê a investigação, troca o laudo
+  e chama `save()`, então a alteração passa pela versão e pela auditoria da raiz. O `PUT` da
+  investigação preserva o laudo e reaproveita o id de cada participante pelo `pesquisadorId`.
+- A regra "exatamente um LÍDER, sem pesquisador repetido": na API, no próprio modelo
+  (`@AssertTrue` em `Investigacao`, verificado pelo Bean Validation, com erro 400 no campo
+  `liderUnico`); no desktop, no `ServicoInvestigacao`, antes de gravar. O índice parcial do
+  SQLite continua como última garantia.
+- No desktop, o `ServicoInvestigacao` grava raiz, equipe e laudo numa única transação e sempre
+  atualiza a raiz, o que sobe a versão. A equipe é sincronizada por diferença e o líder antigo
+  é rebaixado antes de o novo ser promovido; na ordem inversa, o índice parcial recusaria.
+- Fica para a etapa 2: publicar essas gravações só depois do commit, como pede D6.
 
 **Custo.** O integrador precisa de um transformador entre linhas e documento.
 
