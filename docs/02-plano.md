@@ -2,9 +2,14 @@
 
 ## 2.1 Objetivo geral
 
-**[TEMA]** Desenvolver um sistema de *(domínio)* composto por uma aplicação desktop, uma API
-RESTful e um integrador de entidades, que mantém os dados de *(entidades principais)*
-sincronizados entre um banco relacional (SQLite) e um banco de documentos (MongoDB).
+Desenvolver o **AstroTrace**, um sistema de registro e investigação de meteoros, bólidos e
+reentradas de detritos espaciais. Ele tem três partes:
+
+- uma aplicação desktop para a curadoria no laboratório;
+- uma API RESTful que recebe as observações de estações de câmera e de cidadãos;
+- um integrador de entidades, que mantém sincronizados entre um banco relacional (SQLite) e
+  um banco de documentos (MongoDB) os pesquisadores, as estações, os eventos, as observações e
+  as investigações, com seus participantes e laudos.
 
 ## 2.2 Objetivos específicos
 
@@ -26,7 +31,22 @@ Objetivos técnicos, que valem para qualquer tema:
    integração com bancos reais em contêineres (Testcontainers).
 8. Documentar a arquitetura em **UML** e o código com **JavaDoc** e Markdown.
 
-**[TEMA]** Acrescentar os objetivos funcionais (cadastros, consultas, relatórios do domínio).
+Objetivos funcionais do AstroTrace. Cada cadastro existe nos dois lados: uma aba no desktop e
+os cinco endpoints de CRUD na API. A tabela mostra a consulta própria de cada entidade.
+
+| # | Objetivo | Regras principais | Consulta própria na API |
+|---|---|---|---|
+| F1 | Cadastrar **pesquisadores** | e-mail único, guardado em minúsculas; não excluir quem participa de uma investigação | `GET /api/pesquisadores?instituicao=` |
+| F2 | Cadastrar **estações** de câmera | código único, em maiúsculas; latitude e longitude válidas; não excluir estação com observações | `GET /api/estacoes/proximas?lat&lon&raioKm` |
+| F3 | Registrar **observações** visuais e de câmera | cada tipo com seus campos; vídeo só por http ou https; do observador, só um apelido público | `GET /api/observacoes/proximas?lat&lon&raioKm&de&ate`: relatos próximos no espaço e no tempo, candidatos ao mesmo evento |
+| F4 | Agrupar observações em **eventos** | código digitado e único (`AT-2026-0001`); fim não antes do início; não excluir evento com observações ou investigações | `GET /api/eventos?status&de&ate` |
+| F5 | Conduzir **investigações** com uma equipe | evento e pesquisadores precisam existir; exatamente um líder | `GET /api/investigacoes?pesquisadorId=` |
+| F6 | Emitir o **laudo** de uma investigação | no máximo um por investigação; confiança entre 0 e 1 | subrecurso `GET`, `PUT` e `DELETE` em `/api/investigacoes/{id}/laudo` |
+| F7 | Manter os dois bancos coerentes *(etapa 2)* | uma gravação feita em um lado aparece no outro, sem laço e sem sobrescrever uma alteração mais nova | — |
+
+Na API, uma referência a um registro inexistente devolve 422. Excluir um registro que ainda é
+referenciado devolve 409. No desktop, as mesmas regras vêm das restrições do SQLite e da
+validação das telas.
 
 ## 2.3 Tecnologias e ferramentas
 
