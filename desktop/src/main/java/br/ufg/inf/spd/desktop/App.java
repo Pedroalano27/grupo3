@@ -20,8 +20,8 @@ import java.nio.file.Path;
  * Ponto de entrada JavaFX da aplicação desktop.
  *
  * <p>Abre o banco SQLite em {@code init()}, carrega a tela principal do FXML e fecha o banco
- * em {@code stop()}. O arquivo do banco é {@value #ARQUIVO_PADRAO} na pasta atual, ou o
- * caminho da propriedade {@code -Dspd.db=...}.</p>
+ * em {@code stop()}. O arquivo do banco vem da propriedade {@code -Dspd.db=...}, da variável
+ * {@code SPD_DB} (a mesma que o integrador lê) ou é {@value #ARQUIVO_PADRAO} na pasta atual.</p>
  *
  * <p>Cada gravação das raízes é publicada no Redis depois do commit
  * ({@link PublicadorDesktop}), numa thread própria: com o Redis fora do ar a tela continua
@@ -48,7 +48,8 @@ public class App extends Application {
 
     @Override
     public void init() {
-        Path arquivo = Path.of(System.getProperty("spd.db", ARQUIVO_PADRAO)).toAbsolutePath();
+        Path arquivo = Path.of(arquivoDoBanco(System.getProperty("spd.db"), System.getenv("SPD_DB")))
+                .toAbsolutePath().normalize();
         LOG.info("Banco do desktop: {}", arquivo);
         banco = BancoDeDados.emArquivo(arquivo);
         EsquemaDominio.inicializar(banco);
@@ -58,6 +59,20 @@ public class App extends Application {
         } else {
             LOG.info("Publicação no Redis desligada (spd.publicar=false)");
         }
+    }
+
+    /**
+     * Arquivo do banco: a propriedade, senão a variável de ambiente, senão o padrão.
+     *
+     * @param propriedade valor de {@code spd.db}, ou {@code null}
+     * @param variavel    valor de {@code SPD_DB}, ou {@code null}
+     * @return o caminho escolhido
+     */
+    static String arquivoDoBanco(String propriedade, String variavel) {
+        if (propriedade != null && !propriedade.isBlank()) {
+            return propriedade;
+        }
+        return variavel != null && !variavel.isBlank() ? variavel : ARQUIVO_PADRAO;
     }
 
     @Override

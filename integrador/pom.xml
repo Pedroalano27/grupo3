@@ -21,8 +21,8 @@
     <name>SPD - Integrador (Redis + Lettuce + Pub/Sub)</name>
 
     <properties>
-        <!-- Banco SQLite do desktop (BD1) usado pelo integrador -->
-        <spd.db>${project.basedir}/../desktop/spd-desktop.db</spd.db>
+        <!-- Banco SQLite do desktop (BD1) quando nem -Dspd.db nem SPD_DB sao informados -->
+        <spd.db.padrao>${project.basedir}/../desktop/spd-desktop.db</spd.db.padrao>
     </properties>
 
     <dependencies>
@@ -118,12 +118,13 @@
                     <mainClass>br.ufg.inf.spd.integrador.Main</mainClass>
                     <!--
                       O exec:java roda na pasta de onde o Maven foi chamado (a raiz, pelo executar.ps1).
-                      O caminho absoluto aponta para o mesmo banco que o desktop usa; troque com -Dspd.db=...
+                      O padrao absoluto aponta para o mesmo banco que o desktop usa; outro arquivo vem de
+                      -Dspd.db=... ou da variavel SPD_DB (a mesma que o desktop le).
                     -->
                     <systemProperties>
                         <systemProperty>
-                            <key>spd.db</key>
-                            <value>${spd.db}</value>
+                            <key>spd.db.padrao</key>
+                            <value>${spd.db.padrao}</value>
                         </systemProperty>
                     </systemProperties>
                 </configuration>

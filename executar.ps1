@@ -29,8 +29,19 @@ Set-Location $PSScriptRoot
 $env:MAVEN_OPTS = "$env:MAVEN_OPTS -Djdk.net.unixdomain.tmpdir=$env:PUBLIC".Trim()
 
 Write-Host "Preparando os modulos de que '$App' depende..."
-& .\mvnw.cmd -B -q -ntp -pl $App -am install -DskipTests
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# No Windows, uma aplicacao do projeto ja aberta trava os jars do repositorio Maven local, e o
+# install falha ao substitui-los. Nesse caso (e so nele) segue com os modulos ja instalados.
+# A saida (o Maven escreve os erros na saida padrao) so e mostrada se a falha for outra.
+$saida = & .\mvnw.cmd -B -q -ntp -pl $App -am install -DskipTests | ForEach-Object { "$_" }
+if ($LASTEXITCODE -ne 0) {
+    if (($saida -join "`n") -match "Failed to install artifact") {
+        Write-Warning ("Outra aplicacao do projeto esta aberta e usa os jars ja instalados; seguindo com eles. " +
+            "Se voce alterou o codigo de comum, desktop ou api, feche as aplicacoes e rode de novo.")
+    } else {
+        $saida | Write-Host
+        exit $LASTEXITCODE
+    }
+}
 
 switch ($App) {
     "desktop"    { & .\mvnw.cmd -B -ntp -pl desktop javafx:run }

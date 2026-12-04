@@ -29,10 +29,11 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Configuração:</p>
  * <ul>
- *   <li>SQLite do desktop (BD1): {@code -Dspd.db=caminho}; o padrão é
- *       {@value #BANCO_DESKTOP_PADRAO}, relativo à pasta atual. O arquivo precisa existir (o
- *       desktop o cria ao abrir), para o integrador não gravar num banco diferente do que o
- *       desktop usa. O caminho absoluto aparece no log;</li>
+ *   <li>SQLite do desktop (BD1): {@code -Dspd.db=caminho} ou a variável {@code SPD_DB}, a
+ *       mesma que o desktop lê; sem elas, {@code -Dspd.db.padrao} (o {@code exec:java} passa o
+ *       banco do desktop) ou {@value #BANCO_DESKTOP_PADRAO}, relativo à pasta atual. O arquivo
+ *       precisa existir (o desktop o cria ao abrir), para o integrador não gravar num banco
+ *       diferente do que o desktop usa. O caminho absoluto aparece no log;</li>
  *   <li>MongoDB da API (BD2): variável {@code MONGODB_URI}, a mesma da API; o padrão é
  *       {@value #MONGODB_PADRAO};</li>
  *   <li>Redis: {@code -Dredis.url}, variável {@code REDIS_URL} ou {@code redis://localhost:6379}
@@ -59,10 +60,11 @@ public final class Main {
      * @throws InterruptedException se a thread principal for interrompida
      */
     public static void main(String[] args) throws InterruptedException {
-        Path arquivo = Path.of(System.getProperty("spd.db", BANCO_DESKTOP_PADRAO)).toAbsolutePath().normalize();
+        Path arquivo = Path.of(valor(System.getProperty("spd.db"), valor(System.getenv("SPD_DB"),
+                System.getProperty("spd.db.padrao", BANCO_DESKTOP_PADRAO)))).toAbsolutePath().normalize();
         if (!Files.isRegularFile(arquivo)) {
             LOG.error("Banco do desktop não encontrado: {}. Abra o desktop uma vez para criá-lo ou informe "
-                    + "-Dspd.db=caminho", arquivo);
+                    + "-Dspd.db=caminho (ou a variável SPD_DB)", arquivo);
             System.exit(1);
             return;
         }
