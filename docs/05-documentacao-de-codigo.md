@@ -19,17 +19,23 @@ O passo a passo completo está no [README](../README.md). Resumo:
 |---|---|---|
 | comum | `br.ufg.inf.spd.comum.mensagem` | `CrudOperation`, `OperationType`, `Source`, `CrudOperationCodec` |
 | comum | `br.ufg.inf.spd.comum.redis` | `RedisConfig`, `Publisher`, `RedisPublisher` |
+| comum | `br.ufg.inf.spd.comum.dominio` | enumerações do domínio, usadas pelos dois lados (`ClassificacaoEvento`, `TipoObservacao`, `PapelNaInvestigacao` e outras) e `Normalizacao` (e-mail em minúsculas, códigos em maiúsculas) |
 | desktop | `br.ufg.inf.spd.desktop` | `App` (JavaFX), `Launcher` |
 | desktop | `...desktop.controller` | controllers do FXML (C do MVC) |
-| desktop | `...desktop.modelo` | entidades do domínio (M do MVC) **[TEMA]** |
-| desktop | `...desktop.persistencia` | `BancoDeDados`, `EntidadeBase`, `Repositorio<T>`, `InstantPersister` |
+| desktop | `...desktop.modelo` | entidades do domínio (M do MVC): `Pesquisador`, `Estacao`, `Evento`, `Observacao` (os dois tipos numa tabela só), `Investigacao`, `Participacao` e `Laudo`. `EsquemaDominio` cria as tabelas na ordem das dependências e os índices extras |
+| desktop | `...desktop.persistencia` | `BancoDeDados`, `EntidadeBase`, `Repositorio<T>`, `OuvintePersistencia`, `InstantPersister` e as exceções de persistência |
 | desktop | `resources/.../view` | telas FXML (V do MVC) |
 | api | `br.ufg.inf.spd.api.config` | configuração do MongoDB (auditoria) |
-| api | `...api.persistencia` | `DocumentoBase`, `GeradorDeId` |
-| api | `...api.servico` | `ServicoCrud<T>` |
+| api | `...api.modelo` | documentos do domínio: `Pesquisador`, `Estacao`, `Evento`, `Observacao` com as subclasses `ObservacaoVisual` e `ObservacaoCamera`, e `Investigacao` com `Participante` e `Laudo` embutidos. `Geo` monta os pontos GeoJSON |
+| api | `...api.repositorio` | repositórios Spring Data das cinco raízes, com os métodos `existsBy...` usados na integridade referencial |
+| api | `...api.persistencia` | `DocumentoBase`, `GeradorDeId` (preenche os ids da raiz e das partes embutidas), `AgregadoComPartes` |
+| api | `...api.servico` | `ServicoCrud<T>` e as exceções de domínio (recurso inexistente, em uso, referência inexistente) |
 | api | `...api.web` | `ControladorCrud<T>`, `TratadorDeErros` |
-| api | `...api.modelo` | documentos do domínio **[TEMA]** |
-| integrador | `br.ufg.inf.spd.integrador` | `RedisListenerServer`, `ProcessadorDeOperacao`, `Main` |
+| integrador | `br.ufg.inf.spd.integrador` | `Main`, `RedisListenerServer`, `ProcessadorDeOperacao`, `ProcessadorDeLog` |
+
+Cada fatia acrescenta o serviço e o controlador da sua entidade na API, e a aba dela no desktop,
+nesses mesmos pacotes. A forma de cada relação nos dois bancos está na
+[Seção 4.4](04-modelagem.md#44-diagrama-de-classes-do-domínio) e em [decisoes.md](decisoes.md).
 
 ## 5.3 JavaDoc
 
@@ -65,7 +71,7 @@ Todos os erros seguem o formato **Problem Details** (RFC 9457):
   "title": "Conflito de versão",
   "status": 409,
   "detail": "O recurso foi alterado por outra requisição. Leia de novo e reenvie com a versão atual.",
-  "instance": "/api/imoveis/3f2a8c1e-..."
+  "instance": "/api/pesquisadores/3f2a8c1e-..."
 }
 ```
 
@@ -74,8 +80,10 @@ Todos os erros seguem o formato **Problem Details** (RFC 9457):
 | id inexistente | 404 | Recurso não encontrado |
 | campos inválidos (Bean Validation) | 400 | Dados inválidos (com o mapa `erros` por campo) |
 | JSON mal formado | 400 | Bad Request |
-| id repetido no `POST` | 409 | Recurso já existe |
 | `versao` desatualizada no `PUT` | 409 | Conflito de versão |
+| id, e-mail ou código repetido | 409 | Recurso já existe |
+| exclusão de registro ainda referenciado | 409 | Recurso em uso |
+| referência a um registro que não existe | 422 | Referência inválida |
 
 ## 5.5 Markdown e diagramas
 

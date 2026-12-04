@@ -15,58 +15,89 @@
 
 ## 3.2 Membros e responsabilidades
 
-**[GRUPO]** Preencher. Sugestão: um responsável principal por módulo, e documentação e testes
-distribuídos entre todos, para que cada membro tenha commits de código, de teste e de
-documentação.
+A divisão é por módulo: cada membro é o responsável principal por uma parte do sistema e
+também escreve testes e a documentação da sua parte.
 
 | Membro | Usuário GitHub | Responsabilidade principal | Também colabora em |
 |---|---|---|---|
-| | | aplicação desktop (JavaFX + ORMLite) | |
-| | | API (Spring Boot + MongoDB) | |
-| | | integrador (Redis) e infraestrutura | |
-| | | modelagem UML e documentação | |
+| Bruno Massahiro Watanabe | `BrunoWatanabe` | integrador (Redis) e infraestrutura: esqueleto, build e CI | modelo de domínio, diagramas UML, documentação consolidada e revisão dos PRs |
+| Isabella | `isadoutor` | API (Spring Boot + MongoDB) | lado API de todas as fatias; documentação da sua parte |
+| Lucas | `lucsgrcia` | aplicação desktop (JavaFX + ORMLite) | tela CRUD genérica e as abas de todas as fatias; documentação da sua parte |
+| Jonatas | ainda sem acesso | testes das fatias Investigação e Evento | — |
+| Pedro | ainda sem acesso | testes das fatias Observação, Estação e Pesquisador | — |
 
-## 3.3 Backlog inicial da etapa 1
+Jonatas e Pedro ainda não entraram no repositório do GitHub. Por isso as issues deles estão
+sem *assignee* e trazem o nome do responsável no corpo. Elas serão atribuídas quando eles
+aceitarem o convite.
 
-Tarefas já concluídas no esqueleto (podem ser registradas como issues fechadas, para
-documentar o histórico):
+## 3.3 Issues
 
-| # | Tarefa | Área |
+**Etapa 1.** As issues #1 a #10, todas de Bruno e já fechadas, são o esqueleto e o modelo de
+domínio:
+
+| # | Tarefa |
+|---|---|
+| 1 | Estrutura multimódulo Maven, Wrapper e Docker Compose |
+| 2 | CI no GitHub Actions, modelos de issue e PR e guia de contribuição |
+| 3 | Contrato `CrudOperation`, codec JSON e `RedisPublisher` |
+| 4 | `BancoDeDados`, `EntidadeBase` e `Repositorio` genérico no desktop |
+| 5 | `DocumentoBase`, `ServicoCrud`, `ControladorCrud` e erros RFC 9457 na API |
+| 6 | `RedisListenerServer` com validação e contadores |
+| 7 | Diagramas de componentes, sequência da integração e classes base |
+| 8 | Testes de unidade e de integração do esqueleto |
+| 9 | Diagrama de classes do domínio AstroTrace |
+| 10 | Classes de domínio no desktop e na API |
+
+O restante da etapa 1 é dividido em fatias por entidade. Em cada fatia, o desktop fica com
+Lucas, a API com Isabella e os testes com Jonatas ou Pedro:
+
+| # | Tarefa | Responsável | Prazo |
+|---|---|---|---|
+| 11 | Tela CRUD genérica no desktop | Lucas | 03/12 |
+| 12 | Fatia Pesquisador: desktop, API, testes e documentação | Isabella e Lucas; testes: Pedro | 04/12 |
+| 19 | Investigação e Participação no desktop | Lucas | 04/12 |
+| 20 | Investigação na API | Isabella | 04/12 |
+| 21 | Laudo no desktop e na API | Isabella e Lucas | 04/12 |
+| 22 | Testes da fatia Investigação | Jonatas | 05/12 |
+| 23 | Observação no desktop | Lucas | 04/12 |
+| 24 | Observação na API | Isabella | 04/12 |
+| 25 | Testes da fatia Observação | Pedro | 05/12 |
+| 26 | Evento no desktop | Lucas | 04/12 |
+| 27 | Evento na API | Isabella | 04/12 |
+| 28 | Testes da fatia Evento | Jonatas | 05/12 |
+| 29 | Estação no desktop e na API | Isabella e Lucas | 04/12 |
+| 30 | Testes da fatia Estação | Pedro | 05/12 |
+| 14 | Seção 1: introdução do AstroTrace | Bruno | 04/12 |
+| 15 | Seção 2: objetivo geral e objetivos específicos | Bruno | 04/12 |
+| 16 | Diagramas de componentes e de sequência com o caso AstroTrace | Bruno | 04/12 |
+| 17 | Seções 3 e 5: divisão de tarefas e documentação de código | Bruno | 04/12 |
+| 18 | Seção 6, JavaDoc agregado e verificação do zip | Bruno | 05/12 |
+| 31 | Revisão cruzada dos PRs da etapa 1 | todos | 05/12 |
+| 32 | Relatórios individuais da etapa 1 | todos | 05/12 |
+
+**Etapa 2.** Fica com Bruno, responsável pelo integrador:
+
+| # | Tarefa | Prazo |
 |---|---|---|
-| 1 | Estrutura multimódulo Maven, Wrapper, versões centralizadas | infra |
-| 2 | CI no GitHub Actions; modelos de issue e PR | infra |
-| 3 | Contrato `CrudOperation` + codec JSON + `RedisPublisher` | integrador |
-| 4 | `BancoDeDados`, `EntidadeBase`, `Repositorio<T>`, `InstantPersister` | desktop |
-| 5 | `DocumentoBase`, `ServicoCrud<T>`, `ControladorCrud<T>`, erros RFC 9457 | api |
-| 6 | `RedisListenerServer` com validação e contadores | integrador |
-| 7 | Diagramas de componentes, sequência da integração e classes base | modelagem |
-| 8 | Testes de unidade e de integração (Testcontainers) do esqueleto | testes |
-
-Tarefas que dependem do tema **[TEMA]**:
-
-| # | Tarefa | Área | Responsável | Prazo |
-|---|---|---|---|---|
-| 9 | Escolher o tema e descrever problema e motivação (Seção 1) | documentacao | | |
-| 10 | Objetivo geral e objetivos funcionais (Seção 2) | documentacao | | |
-| 11 | Diagrama de classes do domínio com 1:1, 1:N e N:M (Seção 4) | modelagem | | |
-| 12 | Entidades ORMLite e repositórios no desktop | desktop | | |
-| 13 | Telas FXML de CRUD (uma por entidade principal) | desktop | | |
-| 14 | Documentos, repositórios, serviços e controladores na API | api | | |
-| 15 | Decisão embutir × referenciar no MongoDB, justificada (Seção 4) | modelagem | | |
-| 16 | Testes dos repositórios e serviços do domínio (Seção 6) | testes | | |
-| 17 | Publicar `CrudOperation` a cada gravação (desktop e API) | integrador | | |
-| 18 | Revisão final da documentação e geração do .zip da `main` | documentacao | | |
+| 13 | Publicar `CrudOperation` a cada gravação (desktop e API) | 10/12 |
+| 33 | Transformadores entre os formatos do BD1 e do BD2 | 10/12 |
+| 34 | Aplicar a operação no banco de destino | 10/12 |
+| 35 | Fila de retry para operações que falharem | 10/12 |
+| 36 | Prevenção de eco na sincronização | 10/12 |
+| 37 | Idempotência por versão | 10/12 |
+| 38 | Reconciliação periódica por versão | 10/12 |
 
 ## 3.4 Cronograma
 
-**[GRUPO]** Preencher com as datas da disciplina.
-
-| Período | Entregas |
+| Quando | Entregas |
 |---|---|
-| até ___ | tema definido; issues 9 a 11 |
-| até ___ | issues 12 a 15 |
-| até ___ | issues 16 a 18; entrega da etapa 1 |
-| até ___ | etapa 2: integrador completo |
+| até 02/12 | tema escolhido; esqueleto e modelo de domínio (#1 a #10) |
+| 03/12 | tela CRUD genérica (#11) |
+| 04/12, 18h | PRs de código das fatias abertos (#12, #19 a #21, #23, #24, #26, #27 e #29); Seções 1 a 5 (#14 a #17) |
+| 05/12, 10h | merge dos PRs de testes (#22, #25, #28 e #30) |
+| 05/12, 12h | código congelado; depois, Seção 6, JavaDoc agregado e verificação do zip (#18) |
+| 05/12 | entrega da etapa 1, com os relatórios individuais (#32) |
+| 10/12 | entrega da etapa 2: publicação nas gravações e integrador completo (#13, #33 a #38) |
 
 ## 3.5 Rastreabilidade para o relatório individual
 
