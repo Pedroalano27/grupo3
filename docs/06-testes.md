@@ -101,6 +101,34 @@ Princípios:
 Atualize esta tabela a cada entrega com a saída de `.\mvnw.cmd verify` e os relatórios do
 JaCoCo.
 
+Etapa 2, 2026-12-04, commit `af0c254` extraído com `git archive` numa pasta nova, Windows 11,
+JDK 21, Docker 29, sem nenhum aviso de compilação:
+
+| Módulo | Testes | Falhas | Pulados | Cobertura de linhas | Cobertura de ramos |
+|---|---|---|---|---|---|
+| comum | 45 | 0 | 0 | 73% | 81% |
+| desktop | 89 | 0 | 0 | 49% | 52% |
+| api | 115 | 0 | 0 | 85% | 73% |
+| integrador | 48 | 0 | 0 | 87% | 68% |
+| **Total** | **297** | **0** | **0** | | |
+
+Por pacote: no desktop, `persistencia` 94%, `integracao` 95%, `servico` 86%, `modelo` 73% e
+`controller` 0%; no integrador, `transformacao` 100%, `destino` 95% e o pacote raiz 77%.
+
+**Ensaio manual da integração (2026-12-04).** Desktop, API e integrador rodando juntos pelo
+`executar.ps1`, com um arquivo SQLite e um banco MongoDB separados só para o ensaio:
+
+- um roteiro de 31 chamadas à API (criar e alterar nas cinco raízes, laudo pelo subrecurso e
+  os erros `400`, `409` e `422`) deixou os dois bancos com as mesmas contagens. Os erros não
+  publicaram nada, e as filas `crud-retry` e `crud-dlq` terminaram vazias. Numa segunda
+  rodada, de 40 chamadas, as remoções feitas na API também chegaram ao SQLite;
+- pela janela do desktop, uma investigação com líder, analista e laudo chegou à API como um
+  único `CREATE`, com a mesma versão e o mesmo `atualizadoEm`;
+- com o Redis parado no meio do ensaio, a API continuou respondendo e avisou no log que a
+  operação não foi publicada. A API e o integrador se reconectaram sozinhos quando o Redis
+  voltou. As gravações feitas durante a queda não chegaram ao outro banco, como descrito na
+  [D17](decisoes.md#d17-publicação-depois-do-commit-sem-travar-quem-grava).
+
 Etapa 1, 2026-12-05, `main` no commit `87cab75`, extraída com `git archive` numa pasta nova,
 Windows 11, JDK 21, Docker 29:
 
@@ -124,16 +152,22 @@ Para comparação, o esqueleto em 2026-11-25:
 | integrador | 10 | 0 | 0 | 84% | 90% |
 | **Total** | **119** | **0** | **0** | | |
 
-O que fica sem cobertura, e por quê:
+O que fica sem cobertura na etapa 2, e por quê. O JaCoCo mede cada módulo separadamente: uma
+classe exercitada pelos testes de outro módulo aparece como não coberta no seu.
 
-- **comum:** `RedisPublisher` é exercitado pelo `IntegracaoRedisTest`, mas no módulo
-  `integrador`, e as enumerações do domínio (pacote `dominio`) são usadas pelos testes do
-  desktop e da API. O JaCoCo mede cada módulo separadamente, por isso a cobertura de linhas
-  caiu em relação ao esqueleto.
+- **comum:** `RedisPublisher` é exercitado pelo `IntegracaoRedisTest` e pelo `PontaAPontaTest`,
+  no módulo `integrador`, e as enumerações do domínio (pacote `dominio`) são usadas pelos testes
+  do desktop e da API.
 - **desktop:** as telas (`App`, `Launcher` e o pacote `controller`) dependem do toolkit gráfico
   do JavaFX e não têm teste automatizado. Elas só leem o formulário e chamam os serviços; as
-  regras, a tradução de erros e a transação do agregado estão nos serviços, que têm 85% de
+  regras, a tradução de erros e a transação do agregado estão nos serviços, que têm 86% de
   cobertura. As telas foram conferidas abrindo o aplicativo com dados de exemplo: listagem
   de cada aba, erro de validação e e-mail repetido em Pesquisadores, edição de estação, troca de
-  líder com alteração do laudo e observação de câmera nova.
-- **api:** o que falta está em `ApiApplication.main` e nos getters e setters do modelo.
+  líder com alteração do laudo e observação de câmera nova. No ensaio da etapa 2, também a
+  publicação de uma investigação feita pela janela.
+- **api:** o que falta está em `ApiApplication.main`, nos getters e setters do modelo e em
+  `DadosDaApi` (pacote `integracao`, 69%): os testes da API publicam pesquisadores, eventos e
+  investigações; a conversão das cinco raízes é conferida pelo `TransformadoresTest`, no
+  integrador.
+- **integrador:** o que falta está quase todo em `Main`, que só lê a configuração e monta as
+  peças; ela rodou no ensaio manual.
