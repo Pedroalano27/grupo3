@@ -1,6 +1,8 @@
 package br.ufg.inf.spd.api.servico;
 
+import br.ufg.inf.spd.api.integracao.PublicadorApi;
 import br.ufg.inf.spd.api.persistencia.DocumentoBase;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
@@ -26,7 +28,9 @@ import java.util.Objects;
  *   <li>{@link #atualizar} preserva {@code criadoEm}. O corpo de um {@code PUT} não traz esse
  *       campo, e um {@code save} direto gravaria nulo por cima do valor original;</li>
  *   <li>{@link #atualizar} usa a versão enviada pelo cliente, quando houver, para detectar
- *       alterações concorrentes.</li>
+ *       alterações concorrentes;</li>
+ *   <li>{@link #remover} publica a remoção no Redis com o último estado do documento, quando
+ *       a publicação está ligada ({@link PublicadorApi}).</li>
  * </ul>
  *
  * <p>Três ganchos permitem às subclasses acrescentar regras sem reescrever o CRUD:</p>
@@ -46,6 +50,7 @@ public class ServicoCrud<T extends DocumentoBase> {
 
     private final MongoRepository<T, String> repositorio;
     private final String nomeRecurso;
+    private PublicadorApi publicador;
 
     /**
      * Cria o serviço.
@@ -130,7 +135,22 @@ public class ServicoCrud<T extends DocumentoBase> {
             throw new RecursoNaoEncontradoException(nomeRecurso, id);
         }
         verificarRemocao(id);
+        T ultimoEstado = publicador == null ? null : repositorio.findById(id).orElse(null);
         repositorio.deleteById(id);
+        if (ultimoEstado != null) {
+            publicador.removido(ultimoEstado);
+        }
+    }
+
+    /**
+     * Publicador das remoções. Opcional: sem ele (publicação desligada, testes com Mockito)
+     * a remoção só apaga.
+     *
+     * @param publicador publicador da API
+     */
+    @Autowired(required = false)
+    public void setPublicador(PublicadorApi publicador) {
+        this.publicador = publicador;
     }
 
     /**
