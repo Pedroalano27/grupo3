@@ -2,15 +2,18 @@ package br.ufg.inf.spd.integrador;
 
 import br.ufg.inf.spd.api.ApiApplication;
 import br.ufg.inf.spd.api.integracao.DadosDaApi;
+import br.ufg.inf.spd.api.integracao.PublicadorApi;
 import br.ufg.inf.spd.api.repositorio.RepositorioPesquisador;
 import br.ufg.inf.spd.comum.dados.PesquisadorDados;
 import br.ufg.inf.spd.comum.dados.Raiz;
 import br.ufg.inf.spd.comum.dominio.AreaDePesquisa;
 import br.ufg.inf.spd.comum.mensagem.OperationType;
 import br.ufg.inf.spd.comum.mensagem.Source;
+import br.ufg.inf.spd.comum.redis.PublicacaoEmSegundoPlano;
 import br.ufg.inf.spd.comum.redis.RedisConfig;
 import br.ufg.inf.spd.comum.redis.RedisPublisher;
 import br.ufg.inf.spd.desktop.integracao.DadosDoDesktop;
+import br.ufg.inf.spd.desktop.integracao.PublicadorDesktop;
 import br.ufg.inf.spd.desktop.modelo.EsquemaDominio;
 import br.ufg.inf.spd.desktop.modelo.Observacao;
 import br.ufg.inf.spd.desktop.modelo.Pesquisador;
@@ -30,6 +33,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.testcontainers.containers.GenericContainer;
@@ -47,10 +52,16 @@ import static org.awaitility.Awaitility.await;
 
 /**
  * O integrador inteiro, como o {@link Main} o monta: Redis, MongoDB com o mapeamento da API e um
- * arquivo SQLite com o esquema do desktop. As mensagens são publicadas no canal como o desktop e
- * a API publicam. Ignorado sem Docker.
+ * arquivo SQLite com o esquema do desktop. Ignorado sem Docker.
+ *
+ * <p>Os três lados ficam como em produção, cada um com a sua conexão: o "desktop" é um
+ * {@link BancoDeDados} próprio no mesmo arquivo, com o {@link PublicadorDesktop}; a "API" é o
+ * contexto Spring com o {@link PublicadorApi}; o integrador tem o seu {@link BancoDeDados} e o
+ * seu {@code MongoTemplate}. Os dois publicadores mandam para o Redis do contêiner. Os casos de
+ * erro publicam mensagens montadas à mão, para controlar a ordem de chegada.</p>
  */
-@SpringBootTest(classes = ApiApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(classes = {ApiApplication.class, PontaAPontaTest.PublicacaoNoConteiner.class},
+        webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 @DisplayName("Integrador de ponta a ponta (Redis + MongoDB + SQLite)")
 class PontaAPontaTest {
@@ -65,8 +76,25 @@ class PontaAPontaTest {
     static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:8-alpine"))
             .withExposedPorts(6379);
 
+    /** A publicação da API, apontada para o Redis do contêiner (a padrão fica desligada nos testes). */
+    @Configuration(proxyBeanMethods = false)
+    static class PublicacaoNoConteiner {
+        @Bean(destroyMethod = "close")
+        PublicacaoEmSegundoPlano publicacaoDaApi() {
+            return publicacaoNoConteiner();
+        }
+
+        @Bean
+        PublicadorApi publicadorApi(PublicacaoEmSegundoPlano publicacaoDaApi) {
+            return new PublicadorApi(publicacaoDaApi::publicar);
+        }
+    }
+
     @Autowired
     private MongoTemplate mongoDaApi;
+
+    @Autowired
+    private br.ufg.inf.spd.api.servico.ServicoPesquisador pesquisadoresPelaApi;
 
     @Autowired
     private MongoClient cliente;
@@ -77,6 +105,8 @@ class PontaAPontaTest {
     @TempDir
     Path pasta;
 
+    private BancoDeDados desktop;
+    private PublicacaoEmSegundoPlano publicacaoDoDesktop;
     private BancoDeDados banco;
     private RedisClient redis;
     private StatefulRedisConnection<String, String> conexao;
@@ -90,13 +120,22 @@ class PontaAPontaTest {
         return "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379);
     }
 
+    private static PublicacaoEmSegundoPlano publicacaoNoConteiner() {
+        return new PublicacaoEmSegundoPlano(
+                () -> new RedisPublisher(uri(), RedisConfig.CRUD_CHANNEL, PublicacaoEmSegundoPlano.TIMEOUT_PADRAO));
+    }
+
     @BeforeEach
     void montar() {
         for (String colecao : new String[]{"pesquisadores", "estacoes", "eventos", "observacoes", "investigacoes"}) {
             mongoDaApi.remove(new Query(), colecao);
         }
-        banco = BancoDeDados.emArquivo(pasta.resolve("spd-desktop.db"));
-        EsquemaDominio.inicializar(banco);
+        Path arquivo = pasta.resolve("spd-desktop.db");
+        desktop = BancoDeDados.emArquivo(arquivo);
+        EsquemaDominio.inicializar(desktop);
+        publicacaoDoDesktop = publicacaoNoConteiner();
+        new PublicadorDesktop(desktop, publicacaoDoDesktop::publicar).registrar();
+        banco = BancoDeDados.emArquivo(arquivo);
 
         redis = RedisClient.create(uri());
         conexao = redis.connect();
@@ -121,26 +160,47 @@ class PontaAPontaTest {
     @AfterEach
     void desmontar() {
         publicador.close();
+        publicacaoDoDesktop.close();
         servidor.close();
         integrador.close();
         ouvinte.close();
         conexao.close();
         redis.shutdown();
         banco.close();
+        desktop.close();
     }
 
     @Test
-    @DisplayName("gravação no desktop chega à API com a mesma versão e as mesmas datas, sem eco no canal")
+    @DisplayName("gravação na tela do desktop chega à API com a mesma versão e as mesmas datas, sem eco no canal")
     void desktopParaApi() {
-        Pesquisador gravada = new ServicoPesquisador(banco)
+        Pesquisador gravada = new ServicoPesquisador(desktop)
                 .salvar(new Pesquisador("Ana", "ana@ufg.br", "UFG", AreaDePesquisa.METEOROS));
         PesquisadorDados dados = DadosDoDesktop.de(gravada);
 
-        publicador.publishOperation(Raiz.operacao(OperationType.CREATE, Source.BD1, dados));
-
         await().atMost(ESPERA).until(() -> pesquisadoresDaApi.existsById(gravada.getId()));
         assertThat(DadosDaApi.de(pesquisadoresDaApi.findById(gravada.getId()).orElseThrow())).isEqualTo(dados);
+        // a gravação do integrador no MongoDB não passa pelo PublicadorApi: só a mensagem do desktop
         await().during(Duration.ofSeconds(1)).atMost(ESPERA).until(() -> noCanal.get() == 1);
+    }
+
+    @Test
+    @DisplayName("criar, alterar e remover pela API chega ao SQLite do desktop, sem eco no canal")
+    void apiParaDesktop() {
+        br.ufg.inf.spd.api.modelo.Pesquisador criada = pesquisadoresPelaApi.criar(
+                new br.ufg.inf.spd.api.modelo.Pesquisador("Ana", "ana@ufg.br", "UFG", AreaDePesquisa.METEOROS));
+        String id = criada.getId();
+        await().atMost(ESPERA).until(() -> desktop.repositorio(Pesquisador.class).existe(id));
+
+        criada.setInstituicao("UFG - IF");
+        br.ufg.inf.spd.api.modelo.Pesquisador alterada = pesquisadoresPelaApi.atualizar(id, criada);
+        await().atMost(ESPERA).until(() -> desktop.repositorio(Pesquisador.class).obter(id).getVersao() == 1);
+        assertThat(DadosDoDesktop.de(desktop.repositorio(Pesquisador.class).obter(id)))
+                .isEqualTo(DadosDaApi.de(alterada));
+
+        pesquisadoresPelaApi.remover(id);
+        await().atMost(ESPERA).until(() -> !desktop.repositorio(Pesquisador.class).existe(id));
+        // as gravações do integrador no SQLite não passam pelo PublicadorDesktop: só as 3 da API
+        await().during(Duration.ofSeconds(1)).atMost(ESPERA).until(() -> noCanal.get() == 3);
     }
 
     @Test
