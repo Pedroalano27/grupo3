@@ -86,10 +86,20 @@ Princípios:
 Atualize esta tabela a cada entrega com a saída de `.\mvnw.cmd verify` e os relatórios do
 JaCoCo.
 
-Etapa 1: a registrar com o `verify` da `main` depois que os PRs de código e de testes das
-cinco raízes entrarem.
+Etapa 1, 2026-12-05, `main` no commit `87cab75`, extraída com `git archive` numa pasta nova,
+Windows 11, JDK 21, Docker 29:
 
-Esqueleto, 2026-11-25, Windows 11, JDK 21, Docker 29:
+| Módulo | Testes | Falhas | Pulados | Cobertura de linhas | Cobertura de ramos |
+|---|---|---|---|---|---|
+| comum | 36 | 0 | 0 | 47% | 91% |
+| desktop | 79 | 0 | 0 | 45% | 49% |
+| api | 108 | 0 | 0 | 86% | 79% |
+| integrador | 10 | 0 | 0 | 79% | 90% |
+| **Total** | **233** | **0** | **0** | | |
+
+Por pacote, no desktop: `persistencia` 92%, `servico` 85%, `modelo` 70% e `controller` 0%.
+
+Para comparação, o esqueleto em 2026-11-25:
 
 | Módulo | Testes | Falhas | Pulados | Cobertura de linhas | Cobertura de ramos |
 |---|---|---|---|---|---|
@@ -102,6 +112,13 @@ Esqueleto, 2026-11-25, Windows 11, JDK 21, Docker 29:
 O que fica sem cobertura, e por quê:
 
 - **comum:** `RedisPublisher` é exercitado pelo `IntegracaoRedisTest`, mas no módulo
-  `integrador`. O JaCoCo mede cada módulo separadamente.
-- **desktop:** `App`, `Launcher` e `PrincipalController` dependem do toolkit gráfico do JavaFX.
-  A lógica deles é mínima, e a persistência que usam está coberta.
+  `integrador`, e as enumerações do domínio (pacote `dominio`) são usadas pelos testes do
+  desktop e da API. O JaCoCo mede cada módulo separadamente, por isso a cobertura de linhas
+  caiu em relação ao esqueleto.
+- **desktop:** as telas (`App`, `Launcher` e o pacote `controller`) dependem do toolkit gráfico
+  do JavaFX e não têm teste automatizado. Elas só leem o formulário e chamam os serviços; as
+  regras, a tradução de erros e a transação do agregado estão nos serviços, que têm 85% de
+  cobertura. As telas foram conferidas abrindo o aplicativo com dados de exemplo: listagem
+  de cada aba, erro de validação e e-mail repetido em Pesquisadores, edição de estação, troca de
+  líder com alteração do laudo e observação de câmera nova.
+- **api:** o que falta está em `ApiApplication.main` e nos getters e setters do modelo.
