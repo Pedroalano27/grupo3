@@ -27,9 +27,14 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
+# As tres aplicacoes escrevem o log em UTF-8. Sem isto, o console do Windows (pagina 850)
+# mostra os acentos dos logs trocados por outros simbolos.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
 # O integrador roda dentro da JVM do proprio Maven (exec:java). Mesmo ajuste do perfil
 # "windows" do pom.xml: sockets AF_UNIX temporarios na pasta publica (ver README).
-$env:MAVEN_OPTS = "$env:MAVEN_OPTS -Djdk.net.unixdomain.tmpdir=$env:PUBLIC".Trim()
+# O stdout.encoding faz o proprio Maven escrever em UTF-8, como as aplicacoes.
+$env:MAVEN_OPTS = "$env:MAVEN_OPTS -Djdk.net.unixdomain.tmpdir=$env:PUBLIC -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8".Trim()
 
 Write-Host "Preparando os modulos de que '$App' depende..."
 # No Windows, uma aplicacao do projeto ja aberta trava os jars do repositorio Maven local, e o
