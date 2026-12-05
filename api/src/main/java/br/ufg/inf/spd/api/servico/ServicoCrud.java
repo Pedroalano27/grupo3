@@ -12,9 +12,9 @@ import java.util.Objects;
  * <p>Cada recurso cria uma subclasse com {@code @Service}:</p>
  * <pre>{@code
  * @Service
- * public class ServicoImovel extends ServicoCrud<Imovel> {
- *     public ServicoImovel(RepositorioImovel repositorio) {
- *         super(repositorio, "Imovel");
+ * public class ServicoPesquisador extends ServicoCrud<Pesquisador> {
+ *     public ServicoPesquisador(RepositorioPesquisador repositorio) {
+ *         super(repositorio, "Pesquisador");
  *     }
  * }
  * }</pre>

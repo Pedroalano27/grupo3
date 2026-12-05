@@ -69,6 +69,17 @@ class ControladorCrudTest {
     }
 
     @Test
+    @DisplayName("GET / com parâmetro que o recurso não aceita responde 400, sem listar")
+    void listarComParametroDesconhecido() throws Exception {
+        mvc.perform(get(BASE).param("nomee", "Mesa"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.title").value("Parâmetro inválido"))
+                .andExpect(jsonPath("$.parametro").value("nomee"));
+        verify(servico, never()).listar();
+    }
+
+    @Test
     @DisplayName("GET /{id} devolve o documento com datas em ISO-8601")
     void buscar() throws Exception {
         when(servico.buscar("a")).thenReturn(gravado("a", "Mesa"));

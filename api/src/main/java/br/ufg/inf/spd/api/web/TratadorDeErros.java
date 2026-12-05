@@ -32,6 +32,7 @@ import java.util.Map;
  *   <li>{@link DuplicateKeyException}: 409, id ou campo único repetido;</li>
  *   <li>{@link RecursoEmUsoException}: 409, remoção de documento ainda referenciado;</li>
  *   <li>{@link ReferenciaInexistenteException}: 422, referência a documento que não existe;</li>
+ *   <li>{@link ParametroInvalidoException}: 400, parâmetro de consulta não aceito ou inválido;</li>
  *   <li>falha de Bean Validation: 400, com o campo {@code erros} listando cada campo inválido.</li>
  * </ul>
  */
@@ -112,6 +113,20 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
         problema.setTitle("Referência inválida");
         problema.setProperty("campo", e.getCampo());
         problema.setProperty("id", e.getId());
+        return problema;
+    }
+
+    /**
+     * Parâmetro de consulta não aceito ou com valor inválido.
+     *
+     * @param e exceção lançada pelo controlador
+     * @return problema com status 400
+     */
+    @ExceptionHandler(ParametroInvalidoException.class)
+    public ProblemDetail parametroInvalido(ParametroInvalidoException e) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problema.setTitle("Parâmetro inválido");
+        problema.setProperty("parametro", e.getParametro());
         return problema;
     }
 

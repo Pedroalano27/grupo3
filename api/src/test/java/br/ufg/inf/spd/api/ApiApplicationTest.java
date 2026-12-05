@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -34,6 +35,26 @@ class ApiApplicationTest {
                 .andExpect(jsonPath("$.info.title").value("SPD - API"))
                 .andExpect(jsonPath("$.paths['/api/exemplos']").exists())
                 .andExpect(jsonPath("$.paths['/api/exemplos/{id}']").exists());
+    }
+
+    @Test
+    @DisplayName("a especificação OpenAPI mostra as consultas próprias e o subrecurso do laudo")
+    void openApiDoDominio() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/eventos'].get.parameters[*].name",
+                        containsInAnyOrder("status", "de", "ate")))
+                .andExpect(jsonPath("$.paths['/api/pesquisadores'].get.parameters[*].name",
+                        containsInAnyOrder("instituicao")))
+                .andExpect(jsonPath("$.paths['/api/investigacoes'].get.parameters[*].name",
+                        containsInAnyOrder("pesquisadorId")))
+                .andExpect(jsonPath("$.paths['/api/estacoes/proximas'].get.parameters[*].name",
+                        containsInAnyOrder("lat", "lon", "raioKm")))
+                .andExpect(jsonPath("$.paths['/api/observacoes/proximas'].get.parameters[*].name",
+                        containsInAnyOrder("lat", "lon", "raioKm", "de", "ate")))
+                .andExpect(jsonPath("$.paths['/api/investigacoes/{id}/laudo'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/investigacoes/{id}/laudo'].delete").exists())
+                .andExpect(jsonPath("$.paths['/api/observacoes'].get.parameters").doesNotExist());
     }
 
     @Test
