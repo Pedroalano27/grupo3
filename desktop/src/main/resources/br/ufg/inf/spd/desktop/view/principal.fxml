@@ -3,54 +3,66 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<!-- Tela principal (View do MVC). O controller recebe o BancoDeDados pelo construtor. -->
+<!--
+  Tela principal (View do MVC). O controller recebe o BancoDeDados pelo construtor e acrescenta
+  as abas de cadastro antes da aba "Banco".
+-->
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="br.ufg.inf.spd.desktop.controller.PrincipalController">
-    <padding>
-        <Insets top="20" right="24" bottom="20" left="24"/>
-    </padding>
-
     <top>
-        <VBox spacing="4">
-            <Label text="Projeto SPD - Aplicação Desktop" style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
-            <Label text="JavaFX + ORMLite + SQLite. Tema do projeto: a definir." style="-fx-text-fill: #555;"/>
+        <VBox spacing="2">
+            <padding>
+                <Insets top="12" right="16" bottom="8" left="16"/>
+            </padding>
+            <Label text="AstroTrace - laboratório" style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+            <Label text="Curadoria de observações de meteoros, bólidos e reentradas (JavaFX + ORMLite + SQLite)"
+                   style="-fx-text-fill: #555;"/>
         </VBox>
     </top>
 
     <center>
-        <GridPane hgap="12" vgap="10">
-            <padding>
-                <Insets top="24"/>
-            </padding>
-            <columnConstraints>
-                <ColumnConstraints minWidth="170"/>
-                <ColumnConstraints hgrow="ALWAYS"/>
-            </columnConstraints>
+        <TabPane fx:id="abas" tabClosingPolicy="UNAVAILABLE">
+            <Tab text="Banco">
+                <BorderPane>
+                    <padding>
+                        <Insets top="20" right="24" bottom="20" left="24"/>
+                    </padding>
+                    <center>
+                        <GridPane hgap="12" vgap="10">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="170"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
 
-            <Label text="Banco:" style="-fx-font-weight: bold;" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-            <Label fx:id="rotuloUrl" wrapText="true" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                            <Label text="Banco:" style="-fx-font-weight: bold;" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <Label fx:id="rotuloUrl" wrapText="true" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-            <Label text="Versão do SQLite:" style="-fx-font-weight: bold;" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-            <Label fx:id="rotuloVersao" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                            <Label text="Versão do SQLite:" style="-fx-font-weight: bold;" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <Label fx:id="rotuloVersao" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-            <Label text="Chaves estrangeiras:" style="-fx-font-weight: bold;" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-            <Label fx:id="rotuloChaves" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                            <Label text="Chaves estrangeiras:" style="-fx-font-weight: bold;" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <Label fx:id="rotuloChaves" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-            <Label text="Tabelas:" style="-fx-font-weight: bold;" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-            <Label fx:id="rotuloTabelas" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
-        </GridPane>
+                            <Label text="Tabelas:" style="-fx-font-weight: bold;" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <Label fx:id="rotuloTabelas" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </center>
+                    <bottom>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Button text="Atualizar" onAction="#atualizar"/>
+                            <Label fx:id="rotuloStatus"/>
+                        </HBox>
+                    </bottom>
+                </BorderPane>
+            </Tab>
+        </TabPane>
     </center>
-
-    <bottom>
-        <HBox spacing="12" alignment="CENTER_LEFT">
-            <Button text="Atualizar" onAction="#atualizar"/>
-            <Label fx:id="rotuloStatus"/>
-        </HBox>
-    </bottom>
 </BorderPane>

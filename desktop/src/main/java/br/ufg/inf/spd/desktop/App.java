@@ -46,8 +46,10 @@ public class App extends Application {
         carregador.setControllerFactory(this::criarController);
         Parent raiz = carregador.load();
 
-        palco.setTitle("SPD - Aplicação Desktop");
-        palco.setScene(new Scene(raiz, 720, 420));
+        palco.setTitle("AstroTrace - laboratório");
+        palco.setScene(new Scene(raiz, 1180, 720));
+        palco.setMinWidth(900);
+        palco.setMinHeight(560);
         palco.show();
     }
 
