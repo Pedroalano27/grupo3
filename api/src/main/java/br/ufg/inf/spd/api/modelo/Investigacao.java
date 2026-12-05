@@ -2,9 +2,12 @@ package br.ufg.inf.spd.api.modelo;
 
 import br.ufg.inf.spd.api.persistencia.AgregadoComPartes;
 import br.ufg.inf.spd.api.persistencia.DocumentoBase;
+import br.ufg.inf.spd.comum.dominio.PapelNaInvestigacao;
 import br.ufg.inf.spd.comum.dominio.StatusInvestigacao;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -13,7 +16,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -25,9 +31,10 @@ import java.util.function.Supplier;
  * evento, ao contrário, é referenciado por {@code eventoId}: existe sozinho e é compartilhado
  * por várias investigações.</p>
  *
- * <p><b>Regras do agregado</b>, validadas no serviço da investigação: exatamente um
- * participante {@code LIDER}; nenhum pesquisador repetido; {@code eventoId} e cada
- * {@code pesquisadorId} precisam existir.</p>
+ * <p><b>Regras do agregado.</b> Exatamente um participante {@code LIDER} e nenhum pesquisador
+ * repetido, verificados com Bean Validation (400), como o índice único parcial e o índice
+ * único do par na tabela {@code participacao} do SQLite. O {@code eventoId} e cada
+ * {@code pesquisadorId} precisam existir, o que o serviço da investigação confere (422).</p>
  *
  * <p>O {@code laudo} é somente leitura no JSON deste recurso: tem endpoint próprio
  * ({@code /api/investigacoes/{id}/laudo}). Assim um {@code PUT} da investigação não apaga o
@@ -53,8 +60,7 @@ public class Investigacao extends DocumentoBase implements AgregadoComPartes {
     @NotNull
     private Instant abertaEm;
 
-    @Valid
-    private List<Participante> participantes = new ArrayList<>();
+    private List<@NotNull @Valid Participante> participantes = new ArrayList<>();
 
     @Valid
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
@@ -62,6 +68,33 @@ public class Investigacao extends DocumentoBase implements AgregadoComPartes {
 
     /** Construtor usado pelo Jackson e pelo Spring Data. */
     public Investigacao() {
+    }
+
+    /**
+     * Regra "exatamente um líder", a mesma do índice único parcial do SQLite (que sozinho só
+     * garante "no máximo um").
+     *
+     * @return falso se não houver líder ou se houver mais de um
+     */
+    @JsonIgnore
+    @AssertTrue(message = "a investigação precisa de exatamente um participante LIDER")
+    public boolean isLiderUnico() {
+        return participantes.stream().filter(Objects::nonNull)
+                .filter(p -> p.getPapel() == PapelNaInvestigacao.LIDER).count() == 1;
+    }
+
+    /**
+     * Cada pesquisador participa uma vez só, como o índice único do par
+     * {@code (investigacao_id, pesquisador_id)} no SQLite.
+     *
+     * @return falso se algum {@code pesquisadorId} aparecer duas vezes
+     */
+    @JsonIgnore
+    @AssertTrue(message = "um pesquisador não pode participar duas vezes da mesma investigação")
+    public boolean isParticipantesSemRepeticao() {
+        Set<String> vistos = new HashSet<>();
+        return participantes.stream().filter(Objects::nonNull).map(Participante::getPesquisadorId)
+                .filter(Objects::nonNull).allMatch(vistos::add);
     }
 
     /**
