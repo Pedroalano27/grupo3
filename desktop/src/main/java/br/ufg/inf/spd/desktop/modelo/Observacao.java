@@ -135,6 +135,20 @@ public class Observacao extends EntidadeBase {
         return observacao;
     }
 
+    /**
+     * Observação vazia de um tipo, para a tela que preenche os campos depois. O tipo não muda
+     * mais; os campos obrigatórios do tipo são conferidos na gravação pelo serviço e pelo
+     * {@code CHECK} da tabela.
+     *
+     * @param tipo tipo da observação
+     * @return observação sem os demais campos
+     */
+    public static Observacao doTipo(TipoObservacao tipo) {
+        Observacao observacao = new Observacao();
+        observacao.tipo = Objects.requireNonNull(tipo, "tipo");
+        return observacao;
+    }
+
     private static Observacao base(TipoObservacao tipo, Instant ocorridaEm, double latitude, double longitude) {
         Observacao observacao = new Observacao();
         observacao.tipo = tipo;
