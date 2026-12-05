@@ -29,6 +29,9 @@ import java.util.stream.Collectors;
  */
 public final class Formulario {
 
+    /** Prefixo do id de cada controle: o campo {@code latitude} vira {@code #campo-latitude}. */
+    public static final String ID = "campo-";
+
     private static final String ESTILO_ERRO = "-fx-border-color: #c62828; -fx-border-width: 1.5;";
 
     private final GridPane grade;
@@ -125,6 +128,7 @@ public final class Formulario {
      */
     public CheckBox marca(String campo, String rotulo) {
         CheckBox controle = new CheckBox(rotulo);
+        controle.setId(ID + campo);
         rotulos.put(campo, rotulo);
         campos.put(campo, controle);
         grade.add(controle, 1, linha++);
@@ -152,6 +156,7 @@ public final class Formulario {
      * @param no     controle ou painel
      */
     public void adicionar(String campo, String rotulo, Node no) {
+        no.setId(ID + campo);
         rotulos.put(campo, rotulo);
         campos.put(campo, no);
         Label etiqueta = new Label(rotulo + ":");

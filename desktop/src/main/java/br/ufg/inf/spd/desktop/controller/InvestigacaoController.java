@@ -109,11 +109,13 @@ public class InvestigacaoController extends ControladorCrudFx<Investigacao> {
         tabelaEquipe.getColumns().add(colunaPapel);
 
         novoMembro = new ComboBox<>();
+        novoMembro.setId("novo-membro");
         novoMembro.setConverter(conversor(Pesquisador::getNome));
         novoMembro.setPromptText("pesquisador");
         novoMembro.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(novoMembro, Priority.ALWAYS);
         novoPapel = new ComboBox<>(FXCollections.observableArrayList(PapelNaInvestigacao.values()));
+        novoPapel.setId("novo-papel");
         novoPapel.setConverter(conversor(PapelNaInvestigacao::descricao));
         novoPapel.setValue(PapelNaInvestigacao.ANALISTA);
         Button adicionar = new Button("Adicionar");
