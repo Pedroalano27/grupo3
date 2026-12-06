@@ -101,8 +101,8 @@ Princípios:
 Atualize esta tabela a cada entrega com a saída de `.\mvnw.cmd verify` e os relatórios do
 JaCoCo.
 
-Etapa 2, 2026-12-04, commit `af0c254` extraído com `git archive` numa pasta nova, Windows 11,
-JDK 21, Docker 29, sem nenhum aviso de compilação:
+Etapa 2, 2026-12-05, commit `7d395b2` (a etapa 2 reaplicada sobre a `main` da etapa 1), extraído
+com `git archive` numa pasta nova, Windows 11, JDK 21, Docker 29, sem nenhum aviso de compilação:
 
 | Módulo | Testes | Falhas | Pulados | Cobertura de linhas | Cobertura de ramos |
 |---|---|---|---|---|---|
