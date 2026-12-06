@@ -5,8 +5,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Processador provisório: só registra cada operação no log, indicando para qual banco ela
- * seria replicada. Equivale ao listener do tutorial, que imprime a mensagem.
+ * Processador que só registra cada operação no log, indicando para qual banco ela seria
+ * replicada, sem gravar nada. Equivale ao listener do tutorial, que imprime a mensagem, e serve
+ * para observar o canal. O processador que aplica as operações é o {@link Integrador}.
  */
 public class ProcessadorDeLog implements ProcessadorDeOperacao {
 

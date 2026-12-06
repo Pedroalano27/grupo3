@@ -89,7 +89,7 @@ package "integrador" {
   interface ProcessadorDeOperacao {
     + processar(CrudOperation)
   }
-  class ProcessadorDeLog
+  class Integrador
 }
 
 CrudOperation --> OperationType
@@ -110,6 +110,6 @@ GeradorDeId ..> DocumentoBase : gera UUID
 TratadorDeErros ..> ControladorCrud : trata erros de
 
 RedisListenerServer --> ProcessadorDeOperacao
-ProcessadorDeLog .up.|> ProcessadorDeOperacao
+Integrador .up.|> ProcessadorDeOperacao
 RedisListenerServer ..> CrudOperationCodec
 @enduml

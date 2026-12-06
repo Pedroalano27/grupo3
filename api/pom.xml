@@ -117,6 +117,14 @@
                         <goals>
                             <goal>repackage</goal>
                         </goals>
+                        <configuration>
+                            <!--
+                              O jar executavel sai como spd-api-<versao>-exec.jar e o jar comum continua
+                              sendo o artefato principal: o integrador usa as classes do modelo da API
+                              para gravar no MongoDB com o mesmo mapeamento.
+                            -->
+                            <classifier>exec</classifier>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

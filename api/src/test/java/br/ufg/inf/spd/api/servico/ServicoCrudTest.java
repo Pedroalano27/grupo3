@@ -2,11 +2,20 @@ package br.ufg.inf.spd.api.servico;
 
 import br.ufg.inf.spd.api.exemplo.DocumentoExemplo;
 import br.ufg.inf.spd.api.exemplo.RepositorioExemplo;
+import br.ufg.inf.spd.api.integracao.PublicadorApi;
+import br.ufg.inf.spd.api.modelo.Pesquisador;
+import br.ufg.inf.spd.api.repositorio.RepositorioPesquisador;
+import br.ufg.inf.spd.comum.dados.ChaveDeVersao;
+import br.ufg.inf.spd.comum.dados.Raiz;
+import br.ufg.inf.spd.comum.dominio.AreaDePesquisa;
+import br.ufg.inf.spd.comum.mensagem.CrudOperation;
+import br.ufg.inf.spd.comum.mensagem.OperationType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -18,6 +27,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -227,5 +238,31 @@ class ServicoCrudTest {
         assertThatThrownBy(() -> comRegra.remover("x")).isInstanceOf(RecursoNaoEncontradoException.class);
         verify(repositorio, never()).deleteById(any());
         assertThat(verificados).containsExactly("a");
+    }
+
+    @Test
+    @DisplayName("remover com publicador: lê o último estado antes de apagar e publica o DELETE")
+    void removerPublica() {
+        RepositorioPesquisador pesquisadores = mock(RepositorioPesquisador.class);
+        ServicoCrud<Pesquisador> comPublicacao = new ServicoCrud<>(pesquisadores, "Pesquisador");
+        List<CrudOperation> enviadas = new ArrayList<>();
+        comPublicacao.setPublicador(new PublicadorApi(enviadas::add));
+        Pesquisador ana = new Pesquisador("Ana", "ana@ufg.br", "UFG", AreaDePesquisa.METEOROS);
+        ana.setId("p1");
+        ana.setVersao(2L);
+        ana.setCriadoEm(CRIACAO);
+        ana.setAtualizadoEm(CRIACAO.plusSeconds(60));
+        when(pesquisadores.existsById("p1")).thenReturn(true);
+        when(pesquisadores.findById("p1")).thenReturn(Optional.of(ana));
+
+        comPublicacao.remover("p1");
+
+        InOrder ordem = inOrder(pesquisadores);
+        ordem.verify(pesquisadores).findById("p1");
+        ordem.verify(pesquisadores).deleteById("p1");
+        assertThat(enviadas).singleElement().satisfies(op -> {
+            assertThat(op.operation()).isEqualTo(OperationType.DELETE);
+            assertThat(Raiz.lerChave(op.data())).isEqualTo(new ChaveDeVersao("p1", 2, CRIACAO.plusSeconds(60)));
+        });
     }
 }

@@ -5,22 +5,42 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("BancoDeDados")
 class BancoDeDadosTest {
 
     @Test
-    @DisplayName("acrescenta foreign_keys=true à URL")
-    void acrescentaChavesEstrangeiras() {
-        assertThat(BancoDeDados.comChavesEstrangeiras("jdbc:sqlite:a.db"))
-                .isEqualTo("jdbc:sqlite:a.db?foreign_keys=true");
-        assertThat(BancoDeDados.comChavesEstrangeiras("jdbc:sqlite:a.db?journal_mode=WAL"))
-                .isEqualTo("jdbc:sqlite:a.db?journal_mode=WAL&foreign_keys=true");
-        assertThat(BancoDeDados.comChavesEstrangeiras("jdbc:sqlite:a.db?foreign_keys=false"))
-                .isEqualTo("jdbc:sqlite:a.db?foreign_keys=false");
+    @DisplayName("acrescenta as opções que a URL não define; WAL só em arquivo")
+    void acrescentaOpcoes() {
+        assertThat(BancoDeDados.comOpcoes("jdbc:sqlite:a.db"))
+                .isEqualTo("jdbc:sqlite:a.db?foreign_keys=true&busy_timeout=5000&transaction_mode=IMMEDIATE"
+                        + "&journal_mode=WAL");
+        assertThat(BancoDeDados.comOpcoes("jdbc:sqlite:a.db?journal_mode=DELETE&foreign_keys=false"))
+                .isEqualTo("jdbc:sqlite:a.db?journal_mode=DELETE&foreign_keys=false&busy_timeout=5000"
+                        + "&transaction_mode=IMMEDIATE");
+        assertThat(BancoDeDados.comOpcoes("jdbc:sqlite::memory:"))
+                .isEqualTo("jdbc:sqlite::memory:?foreign_keys=true&busy_timeout=5000&transaction_mode=IMMEDIATE");
+    }
+
+    @Test
+    @DisplayName("banco em arquivo abre em WAL, que deixa o desktop e o integrador usarem o mesmo arquivo")
+    void arquivoEmWal(@TempDir Path pasta) throws Exception {
+        try (BancoDeDados banco = BancoDeDados.emArquivo(pasta.resolve("wal.db"))) {
+            var conexao = banco.connectionSource().getReadOnlyConnection(null);
+            try (var consulta = conexao.getUnderlyingConnection().createStatement();
+                 var linhas = consulta.executeQuery("PRAGMA journal_mode")) {
+                linhas.next();
+                assertThat(linhas.getString(1)).isEqualToIgnoringCase("wal");
+            } finally {
+                banco.connectionSource().releaseConnection(conexao);
+            }
+        }
     }
 
     @Test
@@ -36,7 +56,7 @@ class BancoDeDadosTest {
             assertThat(diagnostico.chavesEstrangeiras()).isTrue();
             assertThat(diagnostico.tabelas()).isEqualTo(2);
             assertThat(diagnostico.versaoSqlite()).matches("\\d+\\.\\d+\\.\\d+.*");
-            assertThat(diagnostico.url()).endsWith("foreign_keys=true");
+            assertThat(diagnostico.url()).contains("foreign_keys=true");
         }
     }
 
@@ -105,6 +125,83 @@ class BancoDeDadosTest {
             assertThatThrownBy(() -> banco.emTransacao(() -> {
                 throw new java.io.IOException("disco cheio");
             })).isInstanceOf(PersistenciaException.class).hasMessageContaining("transação desfeita");
+        }
+    }
+
+    @Test
+    @DisplayName("aposConfirmar: fora de transação roda na hora; dentro, só depois do commit da externa")
+    void aposConfirmarDepoisDoCommit() {
+        try (BancoDeDados banco = BancoDeDados.emMemoria()) {
+            Repositorio<CategoriaTeste> categorias = banco.repositorio(CategoriaTeste.class);
+            List<String> rodadas = new ArrayList<>();
+
+            banco.aposConfirmar(() -> rodadas.add("fora"));
+            assertThat(rodadas).containsExactly("fora");
+
+            banco.emTransacao(() -> {
+                categorias.inserir(new CategoriaTeste("Casas"));
+                banco.aposConfirmar("a", () -> rodadas.add("a1"));
+                banco.aposConfirmar("b", () -> rodadas.add("b"));
+                banco.emTransacao(() -> {
+                    banco.aposConfirmar("a", () -> rodadas.add("a2"));
+                    return null;
+                });
+                assertThat(rodadas).as("nada roda antes do commit").containsExactly("fora");
+                return null;
+            });
+
+            assertThat(rodadas).as("a mesma chave substitui e mantém a posição")
+                    .containsExactly("fora", "a2", "b");
+        }
+    }
+
+    @Test
+    @DisplayName("aposConfirmar: transação desfeita descarta as ações; a interna desfeita descarta só as dela")
+    void aposConfirmarNoRollback() {
+        try (BancoDeDados banco = BancoDeDados.emMemoria()) {
+            Repositorio<CategoriaTeste> categorias = banco.repositorio(CategoriaTeste.class);
+            List<String> rodadas = new ArrayList<>();
+
+            assertThatThrownBy(() -> banco.emTransacao(() -> {
+                categorias.inserir(new CategoriaTeste("Casas"));
+                banco.aposConfirmar(() -> rodadas.add("desfeita"));
+                categorias.inserir(new CategoriaTeste("Casas"));
+                return null;
+            })).isInstanceOf(PersistenciaException.class);
+            assertThat(rodadas).isEmpty();
+
+            banco.emTransacao(() -> {
+                banco.aposConfirmar("x", () -> rodadas.add("externa"));
+                try {
+                    banco.emTransacao(() -> {
+                        banco.aposConfirmar("x", () -> rodadas.add("interna"));
+                        banco.aposConfirmar(() -> rodadas.add("so-interna"));
+                        throw new IllegalStateException("falha na interna");
+                    });
+                } catch (IllegalStateException esperado) {
+                    // a externa segue
+                }
+                return null;
+            });
+            assertThat(rodadas).containsExactly("externa");
+        }
+    }
+
+    @Test
+    @DisplayName("aposConfirmar: a falha de uma ação vai para o log e não impede as outras")
+    void aposConfirmarComFalha() {
+        try (BancoDeDados banco = BancoDeDados.emMemoria()) {
+            List<String> rodadas = new ArrayList<>();
+
+            assertThatCode(() -> banco.emTransacao(() -> {
+                banco.aposConfirmar(() -> {
+                    throw new IllegalStateException("Redis fora do ar");
+                });
+                banco.aposConfirmar(() -> rodadas.add("segunda"));
+                return null;
+            })).doesNotThrowAnyException();
+
+            assertThat(rodadas).containsExactly("segunda");
         }
     }
 

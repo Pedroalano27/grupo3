@@ -8,21 +8,21 @@ actor "Estação\nde câmera" as estacao
 participant "ControladorObservacao\n(REST)" as rest
 participant "ServicoObservacao" as servico
 database "MongoDB\n(BD2)" as mongodb
-participant "Publicador\n(AfterSaveEvent)" as publicador
+participant "PublicadorApi\n(AfterSaveEvent)" as publicador
 queue "Redis\ncrud-channel" as redis
 participant "RedisListenerServer" as listener
-participant "Processador\nBD2 -> BD1" as processador
+participant "Integrador\n(thread única)" as processador
 participant "Transformador\nda Observação" as transformador
-queue "Redis\ncrud-retry\ne crud-dlq" as retry
+queue "Redis\ncrud-retry, crud-dlq\ne tombstones" as retry
 database "SQLite\n(BD1)" as sqlite
 
 estacao -> rest : POST /api/observacoes\n{tipo: CAMERA, estacaoId, urlVideo, ...}
 rest -> servico : criar(observacao)
 servico -> servico : estação existe? (senão 422)
-servico -> mongodb : save: _id = UUID, versao = 0,\ncriadoEm, atualizadoEm
+servico -> mongodb : insert: _id = UUID, versao = 0,\ncriadoEm, atualizadoEm
 mongodb --> servico : ok
 servico -> publicador : AfterSaveEvent
-publicador -> redis : PUBLISH crud-channel\n{entity: Observacao, CREATE, source: BD2, data}
+publicador ->> redis : PUBLISH crud-channel (thread própria)\n{entity: Observacao, CREATE, source: BD2, data}
 rest --> estacao : 201 Created
 
 redis -> listener : message(json)
@@ -31,15 +31,16 @@ alt mensagem inválida
   listener -> listener : descarta e conta como rejeitada
 else mensagem válida
   listener -> processador : processar(operacao)
-  processador -> transformador : JSON da API -> entidade ORMLite
+  processador -> retry : tombstone de Observacao:id com chave\nmaior? (então descarta)
+  processador -> transformador : payload -> entidade ORMLite
   transformador --> processador : Observacao (CAMERA),\nestação pelo id
-  processador -> sqlite : INSERT ... ON CONFLICT (id) DO UPDATE\nsó se (versao, atualizadoEm) for mais nova
+  processador -> sqlite : grava (upsert) só se (versao, atualizadoEm)\nfor mais nova que a do SQLite
   alt gravou ou o SQLite já tinha versão mais nova
     sqlite --> processador : ok (operação concluída)
   else estação ainda não chegou ao SQLite (FOREIGN KEY) ou banco ocupado
     sqlite --> processador : erro temporário
-    processador -> retry : ZADD crud-retry (próxima tentativa)
-    retry -> processador : reprocessa na hora marcada
+    processador -> retry : ZADD crud-retry (1 s, 2 s, 4 s... até 60 s)
+    retry -> processador : reprocessa na hora marcada\n(chave estrangeira: até 8 vezes e depois crud-dlq;\nbanco ocupado: sem limite)
   else dado recusado (UNIQUE, CHECK)
     sqlite --> processador : erro permanente
     processador -> retry : guarda em crud-dlq para análise
@@ -47,8 +48,8 @@ else mensagem válida
 end
 
 note over publicador, retry
-  Etapa 1: o integrador só valida a mensagem e a registra no log (ProcessadorDeLog).
-  A publicação depois de cada gravação e a aplicação no destino entram na etapa 2.
+  A publicação não trava a requisição. Com o Redis fora do ar,
+  a observação fica só no MongoDB e o aviso vai para o log.
 end note
 note over processador, sqlite
   O integrador grava direto no SQLite, sem passar pelo Repositorio do
