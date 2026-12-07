@@ -185,6 +185,37 @@ class ReconciliadorTest {
     }
 
     @Test
+    @DisplayName("entidade que some da origem entre a comparação e a leitura é deixada para a próxima rodada")
+    void sumiuDuranteARodada() {
+        gravar(sqlite, Exemplos.rui());
+        LeitorEmMemoria real = new LeitorEmMemoria(sqlite);
+        LeitorDeBanco removidaDepois = new LeitorDeBanco() {
+            @Override
+            public Source banco() {
+                return Source.BD1;
+            }
+
+            @Override
+            public Map<String, ChaveDeVersao> chaves(Raiz raiz) {
+                return real.chaves(raiz);
+            }
+
+            @Override
+            public Optional<DadosDeRaiz> ler(Raiz raiz, String id) {
+                return Optional.empty();
+            }
+        };
+        Reconciliador comRemocao = new Reconciliador(List.of(removidaDepois, new LeitorEmMemoria(mongo)),
+                new AplicadorDeOperacoes(List.of(sqlite, mongo), tombstones), tombstones);
+
+        Relatorio relatorio = comRemocao.reconciliar();
+
+        assertThat(relatorio.completa()).isTrue();
+        assertThat(relatorio.itens()).isEmpty();
+        assertThat(mongo.chamadas).isEmpty();
+    }
+
+    @Test
     @DisplayName("falha de dado fica no relatório e não para a rodada; volta na rodada seguinte")
     void falhaDeDado() {
         gravar(sqlite, Exemplos.ana(0, Exemplos.CRIADO), Exemplos.rui());
