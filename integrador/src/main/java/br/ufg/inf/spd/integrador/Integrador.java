@@ -60,6 +60,9 @@ public class Integrador implements ProcessadorDeOperacao, AutoCloseable {
         return thread;
     });
 
+    /** Se a última varredura achou a fila fora do ar; só a thread do integrador lê e escreve. */
+    private boolean filaForaDoAr;
+
     private final AtomicLong aplicadas = new AtomicLong();
     private final AtomicLong reagendadas = new AtomicLong();
     private final AtomicLong descartadas = new AtomicLong();
@@ -133,8 +136,16 @@ public class Integrador implements ProcessadorDeOperacao, AutoCloseable {
         try {
             vencidas = reprocessamento.vencidas(relogio.instant(), LOTE);
         } catch (RuntimeException e) {
-            LOG.warn("Fila de reprocessamento indisponível: {}", e.getMessage());
+            // a varredura roda a cada segundo: um aviso por queda, não um por varredura
+            if (!filaForaDoAr) {
+                LOG.warn("Fila de reprocessamento indisponível: {}. Novo aviso só quando ela voltar", e.getMessage());
+                filaForaDoAr = true;
+            }
             return;
+        }
+        if (filaForaDoAr) {
+            LOG.info("Fila de reprocessamento disponível de novo");
+            filaForaDoAr = false;
         }
         for (String mensagem : vencidas) {
             int anteriores = reprocessamento.tentativas(mensagem);

@@ -177,6 +177,33 @@ class IntegradorTest {
     }
 
     @Test
+    @DisplayName("fila de reprocessamento fora do ar: a varredura não falha e volta a aplicar quando ela volta")
+    void filaForaDoAr() {
+        AtomicReference<Boolean> foraDoAr = new AtomicReference<>(true);
+        ReprocessamentoEmMemoria instavel = new ReprocessamentoEmMemoria() {
+            @Override
+            public List<String> vencidas(Instant agora, int limite) {
+                if (foraDoAr.get()) {
+                    throw new io.lettuce.core.RedisCommandTimeoutException("Command timed out after 5 second(s)");
+                }
+                return super.vencidas(agora, limite);
+            }
+        };
+        integrador.close();
+        integrador = new Integrador(op -> { }, instavel, relogio);
+        instavel.agendar(mensagem, 1, relogio.agora, "FOREIGN KEY constraint failed");
+
+        integrador.reprocessarVencidas();
+        integrador.reprocessarVencidas();
+        assertThat(instavel.fila).containsKey(mensagem);
+
+        foraDoAr.set(false);
+        integrador.reprocessarVencidas();
+        assertThat(instavel.fila).isEmpty();
+        assertThat(integrador.getAplicadas()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("tarefa agendada roda na thread do integrador, e uma exceção não cancela as seguintes")
     void tarefaPeriodica() throws InterruptedException {
         List<String> threads = new CopyOnWriteArrayList<>();
