@@ -93,13 +93,46 @@ Princípios:
 | `DestinoSqliteTest` | troca de líder e retirada do laudo numa mensagem só, sem esbarrar no índice parcial de LÍDER; mensagem mais antiga não toca a raiz nem as partes; remoção com chave antiga não remove, com a atual remove em cascata; referência que ainda não chegou é recusada sem gravar nada; `RESTRICT` entre agregados |
 | `DestinoMongoTest` | **MongoDB 8 real**: investigação com equipe e laudo embutidos, e a API continua a numeração da versão; observação de câmera lida como `ObservacaoCamera`, com o ponto GeoJSON; chave igual não regrava; remoção só com a chave atual |
 | `AplicadorDeOperacoesTest` | o que vem do BD1 vai para o MongoDB e o do BD2 para o SQLite; reaplicar a mesma mensagem não muda nada, e uma mais antiga é descartada; depois do `DELETE`, o tombstone barra a gravação atrasada e cede a uma mais nova; `DELETE` do que o destino não tem só registra o tombstone; mensagens inválidas |
-| `IntegradorTest` | chave estrangeira reagendada em 1 s e aplicada quando a referência chega; falha temporária que não se resolve vai para a `crud-dlq` na 8ª tentativa; valor único repetido e mensagem inválida vão direto para a `crud-dlq`; banco ocupado ou fora do ar tenta sem limite; espera de 1, 2, 4, 8, 16, 32 e depois 60 s; aplicação na thread do integrador |
+| `IntegradorTest` | chave estrangeira reagendada em 1 s e aplicada quando a referência chega; falha temporária que não se resolve vai para a `crud-dlq` na 8ª tentativa; valor único repetido e mensagem inválida vão direto para a `crud-dlq`; banco ocupado ou fora do ar tenta sem limite; espera de 1, 2, 4, 8, 16, 32 e depois 60 s; aplicação na thread do integrador; tarefa agendada (a reconciliação) roda na thread do integrador e uma exceção não cancela as execuções seguintes; intervalo zero roda uma vez |
+| `ReconciliadorTest` | chaves iguais não geram operação; o que falta ou está atrasado de um lado vem do outro, e a segunda rodada não acha nada; empate de versão decidido pela data; gravações na ordem das raízes; registro só de um lado com tombstone igual ou mais novo é removido, das filhas para as mães, e com tombstone mais antigo é recriado; falha de dado fica no relatório sem parar a rodada e volta na seguinte; banco ou Redis fora do ar interrompe a rodada |
+| `LeitorSqliteTest` | chave e payload lidos do SQLite iguais aos que o desktop publica nas cinco raízes (investigação com equipe e laudo, pesquisador alterado); registro removido some das chaves |
+| `LeitorMongoTest` | chave do documento cru: versão `Integer` ou `Long`, data `Date`, campos ausentes e `_id` `ObjectId` |
+| `MainTest` | intervalo da reconciliação: 5 min por padrão, 0 roda só na partida, valor inválido volta ao padrão |
 | `PontaAPontaTest` | **Redis 8 e MongoDB 8 reais, SQLite em arquivo**, com a API e o desktop publicando de verdade: gravação no desktop chega à API com a mesma versão e as mesmas datas; criar, alterar e remover pela API chega ao SQLite; nos dois sentidos, nenhum eco no canal; observação que chega antes da estação passa pelo `crud-retry`; e-mail que já existe com outro id vai para a `crud-dlq`; remoção deixa um tombstone de 24 h que barra a gravação atrasada |
+| `ReconciliacaoTest` | **MongoDB 8 real, SQLite em arquivo**, gravações feitas sem publicar: as cinco raízes criadas dos dois lados (investigação com equipe e laudo, observações de câmera e visual) chegam ao outro banco, que fica com as mesmas chaves e os mesmos payloads; alterações dos dois lados; remoções com tombstone saem do SQLite das filhas para as mães, sem esbarrar no `RESTRICT`; o mesmo e-mail criado nos dois lados falha nos dois sentidos sem parar a rodada |
 
 ## 6.4 Resultado atual
 
 Atualize esta tabela a cada entrega com a saída de `.\mvnw.cmd verify` e os relatórios do
 JaCoCo.
+
+Etapa 2 com a reconciliação (#38), 2026-12-07, PR #47, Windows 11, JDK 21, Docker 29, sem nenhum
+aviso de compilação nem do JavaDoc agregado:
+
+| Módulo | Testes | Falhas | Pulados | Cobertura de linhas | Cobertura de ramos |
+|---|---|---|---|---|---|
+| comum | 45 | 0 | 0 | 73% | 81% |
+| desktop | 89 | 0 | 0 | 49% | 52% |
+| api | 115 | 0 | 0 | 85% | 73% |
+| integrador | 67 | 0 | 0 | 89% | 85% |
+| **Total** | **316** | **0** | **0** | | |
+
+No integrador, por pacote: `transformacao` 100%, `destino` 98% e o pacote raiz 82%.
+
+**Ensaio da reconciliação (2026-12-07).** API e integrador pelo `executar.ps1`, com a
+reconciliação a cada 1 min (`SPD_RECONCILIACAO_MINUTOS=1`), sobre os bancos do ensaio:
+
+- com o integrador parado, 4 cadastros pela API (pesquisador, estação, evento e observação de
+  câmera) e 4 pelo desktop (dois pesquisadores, um deles alterado, um evento e uma investigação
+  com equipe e laudo). Na partida, a rodada aplicou os 8 no outro banco, achou 19 registros
+  iguais e deixou as cinco contagens iguais. A investigação chegou à API com os 2 participantes
+  e o laudo;
+- com o Redis parado, uma alteração e um cadastro pela API. A rodada que caiu durante a queda
+  parou em 5 s ("Reconciliação interrompida"); a seguinte, com o Redis de volta, aplicou os 2
+  no SQLite;
+- o roteiro de criar, alterar e remover pela API, com os erros `409`, rodou de novo sem falhas;
+  a rodada seguinte achou os dois bancos iguais (35 registros), e as filas `crud-retry` e
+  `crud-dlq` ficaram vazias. O integrador partiu sem o aviso de `logback.xml` duplicado.
 
 Etapa 2, 2026-12-05, commit `7d395b2` (a etapa 2 reaplicada sobre a `main` da etapa 1), extraído
 com `git archive` numa pasta nova, Windows 11, JDK 21, Docker 29, sem nenhum aviso de compilação:
@@ -128,7 +161,8 @@ Por pacote: no desktop, `persistencia` 94%, `integracao` 95%, `servico` 86%, `mo
 - com o Redis parado no meio do ensaio, a API continuou respondendo e avisou no log que a
   operação não foi publicada. A API e o integrador se reconectaram sozinhos quando o Redis
   voltou. As gravações feitas durante a queda não chegaram ao outro banco, como descrito na
-  [D17](decisoes.md#d17-publicação-depois-do-commit-sem-travar-quem-grava).
+  [D17](decisoes.md#d17-publicação-depois-do-commit-sem-travar-quem-grava); a reconciliação,
+  de 07/12, passou a recuperá-las.
 
 Etapa 1, 2026-12-05, `main` no commit `87cab75`, extraída com `git archive` numa pasta nova,
 Windows 11, JDK 21, Docker 29:

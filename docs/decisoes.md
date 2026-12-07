@@ -334,5 +334,45 @@ o log registra o aviso. O mesmo acontece se a aplicação fechar entre o commit 
 se o integrador estiver parado: o Pub/Sub do Redis entrega só a quem está inscrito naquele
 momento e não guarda a mensagem. O
 ensaio de 04/12 confirmou: com o Redis parado, a API respondeu em 5 ms e as duas gravações
-ficaram só no MongoDB. Recuperar essa diferença é papel de uma reconciliação, que compara os
-dois bancos (issue de reconciliação, ainda não feita).
+ficaram só no MongoDB. Recuperar essa diferença é papel da reconciliação (D18).
+
+## D18. Reconciliação pela chave de versão
+
+**Decisão.** O integrador compara os dois bancos na partida, logo depois de assinar o canal, e
+depois a cada 5 minutos (`SPD_RECONCILIACAO_MINUTOS`; com 0, só na partida). Para cada raiz, o
+`Reconciliador` lê o `id`, a `versao` e o `atualizadoEm` dos dois lados (`LeitorSqlite` e
+`LeitorMongo`) e decide por id:
+
+| Situação | O que faz |
+|---|---|
+| mesma chave nos dois | nada |
+| chaves diferentes | `UPDATE` com o payload do lado de chave maior |
+| só de um lado, sem tombstone (ou com um mais antigo) | `CREATE` no outro lado |
+| só de um lado, com tombstone de chave igual ou maior | `DELETE` no lado onde ainda existe |
+
+As operações passam pelo mesmo `AplicadorDeOperacoes` das mensagens (D14), na thread do
+integrador (D15), e não são publicadas, então não há eco. As gravações seguem a ordem das
+raízes (Pesquisador, Estação, Evento, Observação, Investigação), por causa das chaves
+estrangeiras do SQLite; as remoções vêm depois, na ordem inversa. O payload é montado pelos
+mesmos conversores dos publicadores (`DadosDoDesktop` e `DadosDaApi`).
+
+Uma operação que falha por causa do dado (o mesmo e-mail criado nos dois lados, por exemplo)
+vai para o log e é tentada de novo na rodada seguinte, sem passar pela `crud-dlq`. Se um banco
+ou o Redis estiver fora do ar, a rodada para e o resto fica para a próxima. Os comandos no Redis
+esperam no máximo 5 s, como o MongoDB.
+
+**Por quê.** O Pub/Sub não guarda mensagens (D17): o que foi gravado com o Redis ou o integrador
+fora do ar ficava só no banco de origem. A chave de versão já diz qual lado é o mais novo, e a
+gravação condicional torna a rodada segura mesmo com mensagens chegando ao mesmo tempo: uma
+operação repetida ou atrasada é descartada. O plano de 03/12 previa só um relatório das
+diferenças; aplicar passou a caber porque as regras da D14 já resolvem cada caso.
+
+**Custo.**
+
+- Uma remoção feita com o integrador fora do ar não deixa tombstone, e a reconciliação recria o
+  registro a partir do outro banco. Na dúvida, o dado é preservado. Para remover de vez, basta
+  remover de novo com o integrador no ar.
+- Cada rodada lê as chaves de todos os registros dos dois bancos. É barato no volume deste
+  trabalho, mas cresce com o tamanho das tabelas.
+- Um conflito de valor único (o mesmo e-mail com ids diferentes nos dois lados) não se resolve
+  sozinho: aparece no log a cada rodada até alguém corrigir um dos lados.

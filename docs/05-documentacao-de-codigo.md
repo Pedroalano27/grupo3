@@ -35,9 +35,9 @@ O passo a passo completo está no [README](../README.md). Resumo:
 | api | `...api.servico` | `ServicoCrud<T>` (que publica o `DELETE` com o último estado), o serviço de cada raiz com a integridade referencial e as exceções de domínio (recurso inexistente, em uso, referência inexistente) |
 | api | `...api.web` | `ControladorCrud<T>`, o controlador de cada raiz com a consulta própria, `Filtros` e `TratadorDeErros` |
 | api | `...api.integracao` | `PublicadorApi` (publica cada gravação das raízes pelo `AfterSaveEvent`, com origem BD2) e `DadosDaApi` (documento → payload) |
-| integrador | `br.ufg.inf.spd.integrador` | `Main` (monta tudo), `RedisListenerServer` (assina o canal e valida), `Integrador` (thread única, reprocessamento e `crud-dlq`), `AplicadorDeOperacoes` (direção, versão e tombstone), `ClassificadorDeFalhas`, `ReprocessamentoRedis` e `TombstonesRedis` |
+| integrador | `br.ufg.inf.spd.integrador` | `Main` (monta tudo), `RedisListenerServer` (assina o canal e valida), `Integrador` (thread única, reprocessamento e `crud-dlq`), `AplicadorDeOperacoes` (direção, versão e tombstone), `Reconciliador` (compara os dois bancos e reaplica o que ficou para trás), `ClassificadorDeFalhas`, `ReprocessamentoRedis` e `TombstonesRedis` |
 | integrador | `...integrador.transformacao` | um `Transformador` por raiz: payload → entidade ORMLite do desktop e payload → documento da API, e de volta |
-| integrador | `...integrador.destino` | `DestinoSqlite` e `DestinoMongo` (gravação condicional pela versão, com o agregado da Investigação), `GravadorSqlite` e `GravadorMongo` (gravam com a versão e as datas da origem, pelos mapeamentos de cada lado) e `FabricaMongo` |
+| integrador | `...integrador.destino` | `DestinoSqlite` e `DestinoMongo` (gravação condicional pela versão, com o agregado da Investigação), `GravadorSqlite` e `GravadorMongo` (gravam com a versão e as datas da origem, pelos mapeamentos de cada lado), `LeitorSqlite` e `LeitorMongo` (chaves de versão e payloads, para a reconciliação) e `FabricaMongo` |
 
 Cada raiz tem o serviço e o controlador na API e uma aba no desktop, nesses mesmos pacotes. A
 forma de cada relação nos dois bancos está na

@@ -27,6 +27,9 @@ contrato do `comum`.
 - **Filas no Redis:** `crud-retry` guarda as operações que falharam por um motivo passageiro
   (destino fora do ar, referência que ainda não chegou), `crud-dlq` as que não adianta repetir,
   e `crud-tombstone:*` as remoções das últimas 24 h.
+- **Reconciliação:** na partida e a cada 5 minutos, o `Reconciliador` compara as chaves de
+  versão dos dois bancos e reaplica, pelo mesmo `AplicadorDeOperacoes`, o que ficou para trás
+  ([D18](decisoes.md#d18-reconciliação-pela-chave-de-versão)).
 
 Os dois sistemas de origem nunca se chamam diretamente: só se comunicam por mensagens no
 Redis. Assim cada um continua funcionando se o outro estiver fora do ar.
@@ -64,7 +67,9 @@ Pontos do fluxo:
    gravação não dispara nova publicação, e a mensagem não volta em laço (**eco**)
    ([D13](decisoes.md#d13-o-integrador-grava-direto-com-os-mapeamentos-de-cada-lado)).
 8. Se o Redis estiver fora do ar, a gravação na origem continua e a mensagem é perdida, com
-   um aviso no log. O mesmo vale para o integrador parado: o Pub/Sub não guarda mensagens.
+   um aviso no log. O mesmo vale para o integrador parado: o Pub/Sub não guarda mensagens. A
+   gravação chega ao outro banco na rodada seguinte da reconciliação
+   ([D18](decisoes.md#d18-reconciliação-pela-chave-de-versão)).
 
 ### Formato da mensagem
 

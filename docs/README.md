@@ -11,7 +11,7 @@ investigação de meteoros, bólidos e reentradas de detritos espaciais.
 | 4. Modelagem | [04-modelagem.md](04-modelagem.md) | componentes, sequência (observação de câmera da API ao SQLite), classes base e classes do domínio com o mapeamento de cada relação |
 | 5. Documentação de código | [05-documentacao-de-codigo.md](05-documentacao-de-codigo.md) | instalação, pacotes do domínio, JavaDoc e erros da API |
 | 6. Testes unitários | [06-testes.md](06-testes.md) | estratégia, testes de cada módulo e resultados da etapa 1 (233 testes) e da etapa 2 (297 testes), sem falhas |
-| Decisões de projeto | [decisoes.md](decisoes.md) | 17 decisões registradas |
+| Decisões de projeto | [decisoes.md](decisoes.md) | 18 decisões registradas |
 
 ## Diagramas
 
