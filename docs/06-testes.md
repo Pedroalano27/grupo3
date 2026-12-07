@@ -93,8 +93,8 @@ Princípios:
 | `DestinoSqliteTest` | troca de líder e retirada do laudo numa mensagem só, sem esbarrar no índice parcial de LÍDER; mensagem mais antiga não toca a raiz nem as partes; remoção com chave antiga não remove, com a atual remove em cascata; referência que ainda não chegou é recusada sem gravar nada; `RESTRICT` entre agregados |
 | `DestinoMongoTest` | **MongoDB 8 real**: investigação com equipe e laudo embutidos, e a API continua a numeração da versão; observação de câmera lida como `ObservacaoCamera`, com o ponto GeoJSON; chave igual não regrava; remoção só com a chave atual |
 | `AplicadorDeOperacoesTest` | o que vem do BD1 vai para o MongoDB e o do BD2 para o SQLite; reaplicar a mesma mensagem não muda nada, e uma mais antiga é descartada; depois do `DELETE`, o tombstone barra a gravação atrasada e cede a uma mais nova; `DELETE` do que o destino não tem só registra o tombstone; mensagens inválidas |
-| `IntegradorTest` | chave estrangeira reagendada em 1 s e aplicada quando a referência chega; falha temporária que não se resolve vai para a `crud-dlq` na 8ª tentativa; valor único repetido e mensagem inválida vão direto para a `crud-dlq`; banco ocupado ou fora do ar tenta sem limite; espera de 1, 2, 4, 8, 16, 32 e depois 60 s; aplicação na thread do integrador; tarefa agendada (a reconciliação) roda na thread do integrador e uma exceção não cancela as execuções seguintes; intervalo zero roda uma vez |
-| `ReconciliadorTest` | chaves iguais não geram operação; o que falta ou está atrasado de um lado vem do outro, e a segunda rodada não acha nada; empate de versão decidido pela data; gravações na ordem das raízes; registro só de um lado com tombstone igual ou mais novo é removido, das filhas para as mães, e com tombstone mais antigo é recriado; falha de dado fica no relatório sem parar a rodada e volta na seguinte; banco ou Redis fora do ar interrompe a rodada |
+| `IntegradorTest` | chave estrangeira reagendada em 1 s e aplicada quando a referência chega; falha temporária que não se resolve vai para a `crud-dlq` na 8ª tentativa; valor único repetido e mensagem inválida vão direto para a `crud-dlq`; banco ocupado ou fora do ar tenta sem limite; espera de 1, 2, 4, 8, 16, 32 e depois 60 s; aplicação na thread do integrador; tarefa agendada (a reconciliação) roda na thread do integrador e uma exceção não cancela as execuções seguintes; intervalo zero roda uma vez; fila de reprocessamento fora do ar não derruba a varredura, que volta a aplicar quando ela volta |
+| `ReconciliadorTest` | chaves iguais não geram operação; o que falta ou está atrasado de um lado vem do outro, e a segunda rodada não acha nada; empate de versão decidido pela data; gravações na ordem das raízes; registro só de um lado com tombstone igual ou mais novo é removido, das filhas para as mães, e com tombstone mais antigo é recriado; entidade que some da origem durante a rodada fica para a próxima; falha de dado fica no relatório sem parar a rodada e volta na seguinte; banco ou Redis fora do ar interrompe a rodada |
 | `LeitorSqliteTest` | chave e payload lidos do SQLite iguais aos que o desktop publica nas cinco raízes (investigação com equipe e laudo, pesquisador alterado); registro removido some das chaves |
 | `LeitorMongoTest` | chave do documento cru: versão `Integer` ou `Long`, data `Date`, campos ausentes e `_id` `ObjectId` |
 | `MainTest` | intervalo da reconciliação: 5 min por padrão, 0 roda só na partida, valor inválido volta ao padrão |
@@ -114,10 +114,10 @@ aviso de compilação nem do JavaDoc agregado:
 | comum | 45 | 0 | 0 | 73% | 81% |
 | desktop | 89 | 0 | 0 | 49% | 52% |
 | api | 115 | 0 | 0 | 85% | 73% |
-| integrador | 67 | 0 | 0 | 89% | 85% |
-| **Total** | **316** | **0** | **0** | | |
+| integrador | 69 | 0 | 0 | 90% | 85% |
+| **Total** | **318** | **0** | **0** | | |
 
-No integrador, por pacote: `transformacao` 100%, `destino` 98% e o pacote raiz 82%.
+No integrador, por pacote: `transformacao` 100%, `destino` 98% e o pacote raiz 83%.
 
 **Ensaio da reconciliação (2026-12-07).** API e integrador pelo `executar.ps1`, com a
 reconciliação a cada 1 min (`SPD_RECONCILIACAO_MINUTOS=1`), sobre os bancos do ensaio:

@@ -93,6 +93,10 @@ desktop roda na pasta `desktop` e o integrador na raiz do projeto. Os dois mostr
 caminho absoluto que abriram. Pela IDE, a opção de VM `-Dspd.db=...` tem prioridade sobre a
 variável.
 
+Na partida, o integrador reconcilia o arquivo SQLite e o banco do MongoDB que recebeu: o que
+existe só de um lado é copiado para o outro. Confira o par `SPD_DB` e `MONGODB_URI` antes de
+abri-lo, para não misturar os dados de dois ambientes.
+
 Com o Redis fora do ar, o desktop e a API continuam gravando e avisam no log que a operação
 não foi publicada. O que ficou sem publicar chega ao outro banco pela reconciliação do
 integrador, que compara os dois bancos na partida e a cada 5 minutos. Para não publicar nada, use `SPD_PUBLICAR=false` na API ou, pela IDE, a
