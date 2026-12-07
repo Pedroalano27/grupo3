@@ -84,6 +84,36 @@ public class Integrador implements ProcessadorDeOperacao, AutoCloseable {
     }
 
     /**
+     * Roda uma tarefa na thread do integrador, entre uma operação e outra: a primeira vez logo
+     * que a thread estiver livre e depois a cada {@code intervalo}. Com intervalo zero, roda uma
+     * vez só. Uma exceção da tarefa vai para o log e não cancela as próximas execuções.
+     *
+     * @param nome      nome da tarefa, para o log
+     * @param tarefa    tarefa a executar
+     * @param intervalo espera entre o fim de uma execução e o início da seguinte
+     * @throws IllegalArgumentException se o intervalo for negativo
+     */
+    public void agendar(String nome, Runnable tarefa, Duration intervalo) {
+        Objects.requireNonNull(tarefa, "tarefa");
+        if (intervalo.isNegative()) {
+            throw new IllegalArgumentException("intervalo negativo: " + intervalo);
+        }
+        Runnable protegida = () -> {
+            try {
+                tarefa.run();
+            } catch (RuntimeException e) {
+                // uma exceção aqui cancelaria as execuções seguintes do scheduleWithFixedDelay
+                LOG.error("{} falhou: {}", nome, resumo(e), e);
+            }
+        };
+        if (intervalo.isZero()) {
+            executor.execute(protegida);
+        } else {
+            executor.scheduleWithFixedDelay(protegida, 0, intervalo.toMillis(), TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /**
      * Recebe uma operação do Pub/Sub e a enfileira na thread do integrador.
      *
      * @param operacao operação recebida
