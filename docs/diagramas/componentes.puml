@@ -28,8 +28,8 @@ queue "Redis\ncanal crud-channel" as redis
 
 package "integrador" {
   [RedisListenerServer] as listener
-  [Integrador (thread única)\n+ AplicadorDeOperacoes] as processador
-  [Transformadores\n+ DestinoSqlite / DestinoMongo] as transformadores
+  [Integrador (thread única)\n+ AplicadorDeOperacoes\n+ Reconciliador] as processador
+  [Transformadores\n+ DestinoSqlite / DestinoMongo\n+ LeitorSqlite / LeitorMongo] as transformadores
 }
 
 queue "Redis\ncrud-retry, crud-dlq\ne crud-tombstone" as retry

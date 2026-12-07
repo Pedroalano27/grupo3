@@ -8,21 +8,14 @@ import br.ufg.inf.spd.comum.mensagem.Source;
 import br.ufg.inf.spd.desktop.modelo.Estacao;
 import br.ufg.inf.spd.desktop.modelo.Evento;
 import br.ufg.inf.spd.desktop.modelo.Investigacao;
-import br.ufg.inf.spd.desktop.modelo.Laudo;
 import br.ufg.inf.spd.desktop.modelo.Observacao;
-import br.ufg.inf.spd.desktop.modelo.Participacao;
 import br.ufg.inf.spd.desktop.modelo.Pesquisador;
 import br.ufg.inf.spd.desktop.persistencia.BancoDeDados;
 import br.ufg.inf.spd.desktop.persistencia.EntidadeBase;
-import br.ufg.inf.spd.desktop.persistencia.PersistenciaException;
 import br.ufg.inf.spd.desktop.persistencia.Repositorio;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -97,19 +90,7 @@ public final class PublicadorDesktop {
     }
 
     private DadosDeRaiz agregado(Investigacao investigacao) {
-        List<Participacao> equipe = consultar(Participacao.class, Participacao.COLUNA_INVESTIGACAO, investigacao.getId());
-        equipe.sort(Comparator.comparing(Participacao::getId));
-        Laudo laudo = consultar(Laudo.class, Laudo.COLUNA_INVESTIGACAO, investigacao.getId()).stream()
-                .findFirst().orElse(null);
-        return DadosDoDesktop.de(investigacao, equipe, laudo);
-    }
-
-    private <E extends EntidadeBase> List<E> consultar(Class<E> classe, String coluna, String valor) {
-        try {
-            return new ArrayList<>(banco.repositorio(classe).dao().queryForEq(coluna, valor));
-        } catch (SQLException e) {
-            throw new PersistenciaException("falha ao ler " + classe.getSimpleName() + " para publicar", e);
-        }
+        return DadosDoDesktop.de(banco, investigacao);
     }
 
     private void enviar(OperationType operacao, DadosDeRaiz dados) {

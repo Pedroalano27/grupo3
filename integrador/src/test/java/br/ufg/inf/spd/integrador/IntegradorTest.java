@@ -20,11 +20,15 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** O laço do integrador com uma fila em memória e um relógio que o teste avança. */
 @DisplayName("Integrador: thread única, reprocessamento e crud-dlq")
@@ -170,5 +174,64 @@ class IntegradorTest {
 
         assertThat(aplicou.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(thread.get()).isEqualTo("integrador");
+    }
+
+    @Test
+    @DisplayName("fila de reprocessamento fora do ar: a varredura não falha e volta a aplicar quando ela volta")
+    void filaForaDoAr() {
+        AtomicReference<Boolean> foraDoAr = new AtomicReference<>(true);
+        ReprocessamentoEmMemoria instavel = new ReprocessamentoEmMemoria() {
+            @Override
+            public List<String> vencidas(Instant agora, int limite) {
+                if (foraDoAr.get()) {
+                    throw new io.lettuce.core.RedisCommandTimeoutException("Command timed out after 5 second(s)");
+                }
+                return super.vencidas(agora, limite);
+            }
+        };
+        integrador.close();
+        integrador = new Integrador(op -> { }, instavel, relogio);
+        instavel.agendar(mensagem, 1, relogio.agora, "FOREIGN KEY constraint failed");
+
+        integrador.reprocessarVencidas();
+        integrador.reprocessarVencidas();
+        assertThat(instavel.fila).containsKey(mensagem);
+
+        foraDoAr.set(false);
+        integrador.reprocessarVencidas();
+        assertThat(instavel.fila).isEmpty();
+        assertThat(integrador.getAplicadas()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("tarefa agendada roda na thread do integrador, e uma exceção não cancela as seguintes")
+    void tarefaPeriodica() throws InterruptedException {
+        List<String> threads = new CopyOnWriteArrayList<>();
+        AtomicInteger execucoes = new AtomicInteger();
+        CountDownLatch tresVezes = new CountDownLatch(3);
+
+        integrador.agendar("Teste", () -> {
+            threads.add(Thread.currentThread().getName());
+            tresVezes.countDown();
+            if (execucoes.incrementAndGet() == 1) {
+                throw new IllegalStateException("falha na primeira execução");
+            }
+        }, Duration.ofMillis(10));
+
+        assertThat(tresVezes.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(threads).containsOnly("integrador");
+    }
+
+    @Test
+    @DisplayName("intervalo zero roda a tarefa uma vez só; intervalo negativo é recusado")
+    void tarefaUnica() {
+        AtomicInteger execucoes = new AtomicInteger();
+
+        integrador.agendar("Teste", execucoes::incrementAndGet, Duration.ZERO);
+        integrador.close();
+
+        assertThat(execucoes).hasValue(1);
+        assertThatThrownBy(() -> integrador.agendar("Teste", execucoes::incrementAndGet, Duration.ofSeconds(-1)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

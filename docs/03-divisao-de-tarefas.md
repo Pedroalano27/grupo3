@@ -97,7 +97,7 @@ Lucas, a API com Isabella e os testes com Jonatas ou Pedro:
 | 05/12, 10h | merge dos PRs de testes (#22, #25, #28 e #30) | PRs #43 e #44 mesclados em 05/12 |
 | 05/12, 12h | código congelado; depois, Seção 6, JavaDoc agregado e verificação do zip (#18) | código fechado em 05/12, depois do PR #44; Seção 6.4 registrada sobre essa `main` |
 | 05/12 | entrega da etapa 1, com os relatórios individuais (#32) | |
-| 10/12 | entrega da etapa 2: publicação nas gravações e integrador completo (#13, #33 a #38) | publicação e integrador (#13, #33 a #37) no PR da etapa 2; a reconciliação (#38) ficou de fora |
+| 10/12 | entrega da etapa 2: publicação nas gravações e integrador completo (#13, #33 a #38) | publicação e integrador (#13, #33 a #37) no PR #46, mesclado em 05/12; reconciliação (#38) no PR #47, em 07/12 |
 
 Os PRs de código atrasaram em relação ao plano: o código das fatias e os testes entraram na
 `main` no próprio dia da entrega, em PRs revisados e com o CI passando.

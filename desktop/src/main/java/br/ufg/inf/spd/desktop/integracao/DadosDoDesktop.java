@@ -14,8 +14,13 @@ import br.ufg.inf.spd.desktop.modelo.Laudo;
 import br.ufg.inf.spd.desktop.modelo.Observacao;
 import br.ufg.inf.spd.desktop.modelo.Participacao;
 import br.ufg.inf.spd.desktop.modelo.Pesquisador;
+import br.ufg.inf.spd.desktop.persistencia.BancoDeDados;
 import br.ufg.inf.spd.desktop.persistencia.EntidadeBase;
+import br.ufg.inf.spd.desktop.persistencia.PersistenciaException;
 
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -78,6 +83,24 @@ public final class DadosDoDesktop {
     }
 
     /**
+     * Payload do agregado Investigação, com a equipe (em ordem de id) e o laudo lidos do banco.
+     * É o mesmo payload que o desktop publica e que o integrador lê ao reconciliar.
+     *
+     * @param banco banco do desktop
+     * @param i     investigação gravada
+     * @return o payload, com a versão e as datas da raiz
+     * @throws PersistenciaException se a leitura da equipe ou do laudo falhar
+     */
+    public static InvestigacaoDados de(BancoDeDados banco, Investigacao i) {
+        Objects.requireNonNull(banco, "banco");
+        List<Participacao> equipe = consultar(banco, Participacao.class, Participacao.COLUNA_INVESTIGACAO, i.getId());
+        equipe.sort(Comparator.comparing(Participacao::getId));
+        Laudo laudo = consultar(banco, Laudo.class, Laudo.COLUNA_INVESTIGACAO, i.getId()).stream()
+                .findFirst().orElse(null);
+        return de(i, equipe, laudo);
+    }
+
+    /**
      * Payload do agregado Investigação.
      *
      * @param i     investigação gravada
@@ -94,6 +117,15 @@ public final class DadosDoDesktop {
                 laudo.getClassificacaoFinal(), laudo.getConfianca(), laudo.getEmitidoEm());
         return new InvestigacaoDados(i.getId(), i.getVersao(), i.getCriadoEm(), i.getAtualizadoEm(),
                 i.getTitulo(), id(i.getEvento()), i.getStatus(), i.getAbertaEm(), participantes, laudoDados);
+    }
+
+    private static <E extends EntidadeBase> List<E> consultar(BancoDeDados banco, Class<E> classe, String coluna,
+                                                              String valor) {
+        try {
+            return new ArrayList<>(banco.repositorio(classe).dao().queryForEq(coluna, valor));
+        } catch (SQLException e) {
+            throw new PersistenciaException("falha ao ler " + classe.getSimpleName() + " da investigação " + valor, e);
+        }
     }
 
     private static String id(EntidadeBase referencia) {

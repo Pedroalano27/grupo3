@@ -83,6 +83,7 @@ Configuração por variável de ambiente:
 | `MONGODB_URI` | `mongodb://localhost:27017/spd` | api, integrador |
 | `REDIS_URL` | `redis://localhost:6379` | desktop, api, integrador |
 | `SPD_DB` | `desktop/spd-desktop.db` | desktop, integrador |
+| `SPD_RECONCILIACAO_MINUTOS` | `5` | integrador (`0`: reconcilia só na partida) |
 | `PORT` | `8080` | api |
 
 O desktop e o integrador precisam abrir o **mesmo arquivo** SQLite. Se trocar o banco com
@@ -92,8 +93,13 @@ desktop roda na pasta `desktop` e o integrador na raiz do projeto. Os dois mostr
 caminho absoluto que abriram. Pela IDE, a opção de VM `-Dspd.db=...` tem prioridade sobre a
 variável.
 
+Na partida, o integrador reconcilia o arquivo SQLite e o banco do MongoDB que recebeu: o que
+existe só de um lado é copiado para o outro. Confira o par `SPD_DB` e `MONGODB_URI` antes de
+abri-lo, para não misturar os dados de dois ambientes.
+
 Com o Redis fora do ar, o desktop e a API continuam gravando e avisam no log que a operação
-não foi publicada. Para não publicar nada, use `SPD_PUBLICAR=false` na API ou, pela IDE, a
+não foi publicada. O que ficou sem publicar chega ao outro banco pela reconciliação do
+integrador, que compara os dois bancos na partida e a cada 5 minutos. Para não publicar nada, use `SPD_PUBLICAR=false` na API ou, pela IDE, a
 opção de VM `-Dspd.publicar=false` no desktop.
 
 ### Testar a integração
@@ -111,7 +117,10 @@ Com os três rodando:
 4. **Remoção.** Exclua pelo Swagger a estação do passo 2 (`DELETE /api/estacoes/{id}`) e
    recarregue a aba Estações no desktop: ela sumiu. Um registro ainda referenciado, como um
    pesquisador da equipe do passo 3, não pode ser excluído (`409`).
-5. **Falhas.** O log do integrador mostra cada operação aplicada, descartada (mais antiga que
+5. **Reconciliação.** Feche o integrador, cadastre um pesquisador no desktop e uma estação pelo
+   Swagger e abra o integrador de novo. Na partida, o log mostra as duas operações aplicadas e
+   o resumo da rodada (`Reconciliação: ... enviadas ao MongoDB e ... ao SQLite`).
+6. **Falhas.** O log do integrador mostra cada operação aplicada, descartada (mais antiga que
    a do destino) ou reagendada. As filas ficam no Redis:
 
    ```powershell
@@ -151,7 +160,7 @@ operação foi aplicada e se o desktop e o integrador abriram o mesmo arquivo (`
 ├── comum/        contrato de integração: CrudOperation, payloads (dados), codec JSON, publicação
 ├── desktop/      JavaFX (MVC) + ORMLite: BancoDeDados, Repositorio<T>, serviços, PublicadorDesktop
 ├── api/          Spring Boot: ServicoCrud<T>, ControladorCrud<T>, erros RFC 9457, PublicadorApi
-├── integrador/   Integrador, AplicadorDeOperacoes, transformadores, destinos, crud-retry e crud-dlq
+├── integrador/   Integrador, AplicadorDeOperacoes, transformadores, destinos, reconciliação, crud-retry e crud-dlq
 ├── docs/         relatório (seções 1 a 6), decisões de projeto e diagramas PlantUML
 ├── scripts/      configuração do repositório no GitHub (labels e marcos)
 ├── .github/      CI (GitHub Actions) e modelos de issue e pull request
