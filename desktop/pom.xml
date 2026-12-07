@@ -64,6 +64,20 @@
                     <mainClass>${app.mainClass}</mainClass>
                 </configuration>
             </plugin>
+            <!--
+              O logback.xml configura o log do desktop, que roda de target/classes (javafx:run).
+              Fica fora do jar porque o integrador depende deste jar e tem o seu proprio
+              logback.xml: com dois no classpath, o Logback avisa na partida.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>logback.xml</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 
