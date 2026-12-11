@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * </ul>
  *
  * <p>Atenção: no Redis Pub/Sub, mensagens publicadas enquanto o integrador está fora do ar
- * se perdem. A fila de reprocessamento prevista no tutorial entra na etapa 2.</p>
+ * se perdem. A fila {@code crud-retry} do {@link Integrador} guarda só as operações que chegaram
+ * e falharam.</p>
  */
 public class RedisListenerServer implements AutoCloseable {
 

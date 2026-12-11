@@ -8,27 +8,28 @@ Fonte: [`diagramas/componentes.puml`](diagramas/componentes.puml)
 
 | Componente | Responsabilidade | Depende de |
 |---|---|---|
-| **desktop** | interface JavaFX (View em FXML, Controller) e persistência com ORMLite | SQLite; `comum` |
-| **api** | endpoints REST, regras de CRUD, persistência com Spring Data | MongoDB; `comum` |
-| **comum** | contrato `CrudOperation`, serialização JSON, publicação no Redis | Redis |
-| **integrador** | assina o canal, valida e processa as operações. Na etapa 2, converte cada operação para o modelo do outro banco, aplica no destino e reagenda as falhas | Redis; `comum` |
+| **desktop** | interface JavaFX (View em FXML, Controller), persistência com ORMLite e publicação das gravações depois do commit (`PublicadorDesktop`) | SQLite; `comum` |
+| **api** | endpoints REST, regras de CRUD, persistência com Spring Data e publicação das gravações (`PublicadorApi`) | MongoDB; `comum` |
+| **comum** | contrato `CrudOperation`, payload de cada raiz (`dados`), serialização JSON, publicação no Redis | Redis |
+| **integrador** | assina o canal, converte cada operação para o modelo do outro banco, aplica no destino se for mais nova e reagenda as falhas | Redis; SQLite; MongoDB; `comum`, `desktop` e `api` (só os mapeamentos) |
 
-**Como ler o diagrama.** As linhas cheias mostram o que já funciona na etapa 1: cada lado
-grava no próprio banco (desktop no SQLite por JDBC, API no MongoDB pelo driver) e o
-`RedisListenerServer` recebe as mensagens do canal `crud-channel` e as entrega ao
-`ProcessadorDeOperacao`. Por enquanto a única implementação é o `ProcessadorDeLog`, que só
-registra cada operação no log. As linhas tracejadas são de dois tipos:
+**Como ler o diagrama.** As linhas cheias são chamadas e gravações; as tracejadas, o uso do
+contrato do `comum`.
 
-- **dependências do contrato:** o `RedisPublisher` serializa a operação e o integrador a valida,
-  os dois com o `CrudOperationCodec`;
-- **etapa 2:** o que entra na segunda entrega:
-  - a publicação depois de cada gravação, pelo `OuvintePersistencia` no desktop e pelo
-    `ServicoCrud` na API;
-  - os **transformadores**, que convertem a operação para o modelo do outro banco e a aplicam
-    no destino;
-  - as **filas no Redis**: `crud-retry` guarda as operações que falharam por um motivo
-    passageiro (destino fora do ar, referência que ainda não chegou), e `crud-dlq` guarda as
-    que não adianta repetir.
+- **Origem:** cada lado grava no próprio banco (desktop no SQLite por JDBC, API no MongoDB pelo
+  driver) e, depois, publica a operação no canal `crud-channel`. O desktop publica pelo
+  `OuvintePersistencia` só depois do commit; a API, pelo evento `AfterSaveEvent` do Spring Data
+  e pelo `ServicoCrud` na remoção. O envio é feito numa thread própria e não trava quem gravou
+  ([D17](decisoes.md#d17-publicação-depois-do-commit-sem-travar-quem-grava)).
+- **Integrador:** o `RedisListenerServer` valida cada mensagem e a entrega ao `Integrador`, que
+  usa uma thread só. O `AplicadorDeOperacoes` converte o payload com o transformador da raiz e
+  grava no destino (`DestinoSqlite` ou `DestinoMongo`) só se a operação for mais nova.
+- **Filas no Redis:** `crud-retry` guarda as operações que falharam por um motivo passageiro
+  (destino fora do ar, referência que ainda não chegou), `crud-dlq` as que não adianta repetir,
+  e `crud-tombstone:*` as remoções das últimas 24 h.
+- **Reconciliação:** na partida e a cada 5 minutos, o `Reconciliador` compara as chaves de
+  versão dos dois bancos e reaplica, pelo mesmo `AplicadorDeOperacoes`, o que ficou para trás
+  ([D18](decisoes.md#d18-reconciliação-pela-chave-de-versão)).
 
 Os dois sistemas de origem nunca se chamam diretamente: só se comunicam por mensagens no
 Redis. Assim cada um continua funcionando se o outro estiver fora do ar.
@@ -46,23 +47,29 @@ passos, com `source = BD1`.
 Pontos do fluxo:
 
 1. A API grava no MongoDB **antes** de publicar. Se a gravação falha, nenhuma mensagem é
-   publicada.
+   publicada. No desktop, a mensagem só sai depois do commit da transação; se ela for desfeita,
+   nada é publicado.
 2. A mensagem leva o **UUID** da entidade (`entityId`), que é o mesmo nos dois bancos. O
    integrador grava no SQLite com `id = entityId`, sem tabela de correspondência.
 3. O `RedisListenerServer` valida a mensagem antes de processá-la. Mensagem inválida é
    descartada e contada, e a assinatura continua ativa.
 4. O campo `source` diz de onde veio a operação. O destino é sempre `source.oposta()`.
 5. A mensagem leva também a versão e as datas da origem. O destino só é alterado se a
-   operação for **mais nova** que o que ele já tem. Assim, uma mensagem repetida ou atrasada
-   não desfaz uma alteração posterior.
+   operação for **mais nova** que o que ele já tem, e que a remoção registrada no tombstone,
+   se houver. Assim, uma mensagem repetida ou atrasada não desfaz uma alteração posterior nem
+   recria o que foi apagado
+   ([D14](decisoes.md#d14-versão-empate-e-remoção-tombstone)).
 6. Se a estação da observação ainda não chegou ao SQLite, a chave estrangeira recusa a
-   gravação. A operação vai para a fila `crud-retry` e é reprocessada mais tarde. Um erro que
-   não se resolve repetindo, como um e-mail duplicado, vai para `crud-dlq`.
+   gravação. A operação vai para a fila `crud-retry` e é reprocessada mais tarde (1 s, 2 s,
+   4 s... até 60 s). Um erro que não se resolve repetindo, como um e-mail duplicado, vai para
+   `crud-dlq` ([D15](decisoes.md#d15-uma-thread-reprocessamento-e-crud-dlq)).
 7. O integrador grava no destino sem passar pelo código da aplicação de lá. Por isso a
-   gravação não dispara nova publicação, e a mensagem não volta em laço (**eco**).
-
-Os itens 5 a 7 são da etapa 2. Na etapa 1, o integrador recebe, valida e registra cada
-operação no log.
+   gravação não dispara nova publicação, e a mensagem não volta em laço (**eco**)
+   ([D13](decisoes.md#d13-o-integrador-grava-direto-com-os-mapeamentos-de-cada-lado)).
+8. Se o Redis estiver fora do ar, a gravação na origem continua e a mensagem é perdida, com
+   um aviso no log. O mesmo vale para o integrador parado: o Pub/Sub não guarda mensagens. A
+   gravação chega ao outro banco na rodada seguinte da reconciliação
+   ([D18](decisoes.md#d18-reconciliação-pela-chave-de-versão)).
 
 ### Formato da mensagem
 
@@ -78,10 +85,20 @@ operação no log.
 ```
 
 Os campos seguem o tutorial do integrador, mais o `entityId`. O motivo está em
-[decisoes.md](decisoes.md#d2-entityid-no-contrato-de-mensagem). O `data` leva a entidade em
-JSON plano, com os nomes de campo da API. As referências vão como ids (`estacaoId`,
-`eventoId`), e a mensagem traz também `id`, `versao`, `criadoEm` e `atualizadoEm`, que o
-integrador usa para comparar versões.
+[decisoes.md](decisoes.md#d2-entityid-no-contrato-de-mensagem). O `data` leva o payload da raiz
+([D12](decisoes.md#d12-payload-plano-por-raiz-no-campo-data)) em JSON plano, com os nomes de
+campo da API e sem os campos nulos. As referências vão como ids (`estacaoId`, `eventoId`), e o
+payload traz também `id`, `versao`, `criadoEm` e `atualizadoEm`, que o integrador usa para
+comparar versões. Num `DELETE`, o `data` leva o último estado, de onde o integrador tira a
+versão da remoção. A investigação vai inteira, com a equipe e o laudo:
+
+```json
+{"id":"…","versao":2,"criadoEm":"…","atualizadoEm":"…","titulo":"Bólido de 30/11",
+ "eventoId":"…","status":"EM_ANDAMENTO","abertaEm":"…",
+ "participantes":[{"id":"…","pesquisadorId":"…","papel":"LIDER"}],
+ "laudo":{"id":"…","conclusao":"Bólido confirmado","classificacaoFinal":"BOLIDO",
+          "confianca":0.9,"emitidoEm":"…"}}
+```
 
 ## 4.3 Classes genéricas
 

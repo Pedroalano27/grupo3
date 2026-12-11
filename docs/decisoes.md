@@ -34,8 +34,8 @@ Spring Data. Começa em 0 e cada gravação só é aceita se a versão enviada f
 **Por quê.** Sem isso, duas edições simultâneas da mesma entidade resultam em "a última
 gravação vence" sem aviso. Com versão, a segunda gravação é recusada
 (`ConflitoDeVersaoException` no desktop, HTTP 409 na API) e o usuário recarrega os dados. A
-versão também vai servir ao integrador na etapa 2, para descartar operações antigas que
-chegarem fora de ordem.
+versão também serve ao integrador para descartar operações antigas que chegam fora de ordem
+(D14).
 
 ## D4. Datas em `Instant` UTC com precisão de milissegundos
 
@@ -61,13 +61,12 @@ a compilação, e os testes do codec valem para todos.
 vez de publicar no Redis diretamente.
 
 **Por quê.** Mantém o ORM sem dependência do Redis e testável com um banco em memória. A
-publicação vira um ouvinte, ligado na etapa 2. Exceções de ouvintes são registradas no log e
+publicação é um ouvinte (`PublicadorDesktop`). Exceções de ouvintes são registradas no log e
 não desfazem a gravação, já confirmada no banco.
 
-**Limitação conhecida.** Dentro de `BancoDeDados.emTransacao`, o aviso sai antes do commit. Se
-a transação for desfeita, a mensagem já terá sido publicada. Tratar na etapa 2: acumular os
-avisos e publicá-los só depois do commit. O agregado da investigação (D8), gravado numa
-transação, é o primeiro caso.
+**Cuidado com transações.** Dentro de `BancoDeDados.emTransacao`, o aviso sai antes do commit.
+Por isso o ouvinte não publica na hora: agenda a publicação com `BancoDeDados.aposConfirmar`,
+que só a executa depois do commit e a descarta se a transação for desfeita (D17).
 
 ## D7. Testes de integração com Testcontainers
 
@@ -204,3 +203,176 @@ O `ApiApplicationTest`, que sobe sem MongoDB, desliga essa opção.
   - O pesquisador tem e-mail institucional, necessário ao cadastro.
 - **`urlVideo` só com `http://` ou `https://`**: `CHECK` no SQLite e `@Pattern` na API. A tela
   nunca abre um endereço `javascript:` ou um caminho local.
+
+## D12. Payload plano por raiz no campo `data`
+
+**Decisão.** O `data` da mensagem leva um registro (`record`) do pacote `comum.dados`, um por
+raiz: `PesquisadorDados`, `EstacaoDados`, `EventoDados`, `ObservacaoDados` e
+`InvestigacaoDados`. Todos têm `id`, `versao`, `criadoEm` e `atualizadoEm`; as referências vão
+como ids, e a investigação vai inteira, com `participantes` e `laudo`. O desktop monta o
+payload com `DadosDoDesktop`, a API com `DadosDaApi`.
+
+**Por quê.** Nenhum dos dois modelos serve como formato de troca:
+
+- o JSON da API tem campos só de leitura (`criadoEm`, `atualizadoEm`, `laudo`) e uma classe
+  abstrata (`Observacao`);
+- a entidade do desktop guarda objetos referenciados, e a raiz não carrega as partes do
+  agregado.
+
+Um registro no `comum` é o contrato: se um lado muda um campo, o outro deixa de compilar.
+
+**Custo.** Cada campo novo de uma raiz passa por três lugares: o registro, o `DadosDo...` de
+cada lado e o transformador do integrador. O teste de ida e volta (`TransformadoresTest`)
+aponta o que faltou.
+
+## D13. O integrador grava direto, com os mapeamentos de cada lado
+
+**Decisão.** O integrador depende dos módulos `desktop` (sem JavaFX) e `api` e grava com as
+mesmas classes mapeadas:
+
+- **SQLite:** os DAOs do ORMLite (`GravadorSqlite`), sem o `Repositorio`;
+- **MongoDB:** um `MongoTemplate` próprio, com o mapeamento da API (`FabricaMongo`), sem o
+  contexto Spring da API.
+
+Os `Transformador`es, um por raiz, convertem o payload na entidade de cada lado. Na Estação e
+na Observação, o `GeoJsonPoint` é recalculado.
+
+**Por quê.** Com as mesmas classes, o documento que o integrador grava é igual ao que a API
+grava: mesmos nomes de campo, `_class`, `tipo` e GeoJSON (o `GravadorMongoTest` confere). E,
+como a gravação não passa pelo `Repositorio` nem pelo contexto da API, nenhum publicador é
+avisado: o integrador **nunca publica**, e a mensagem não volta ao canal (**sem eco**).
+
+**Custo.** O integrador precisa ser recompilado quando o modelo de um lado muda. É o mesmo
+acoplamento que a D12 já assume.
+
+## D14. Versão, empate e remoção (tombstone)
+
+**Decisão.** Cada gravação é comparada pela chave (`versao`, `atualizadoEm`): primeiro a versão
+e, no empate, a data mais recente (`ChaveDeVersao`).
+
+- **CREATE e UPDATE** são *upserts* condicionais: o destino só muda se a chave da mensagem for
+  maior. No empate total, o SQLite aceita (`<=`) e o MongoDB recusa (exige `>`), ou seja, o BD2
+  prevalece.
+- **DELETE** leva no `data` o último estado. O destino só apaga se a sua chave for menor ou
+  igual à da remoção.
+- Toda remoção deixa um **tombstone** no Redis, `crud-tombstone:{entidade}:{id}`, com a chave
+  e validade de 24 h. Um CREATE ou UPDATE atrasado só passa se a chave dele for maior que a do
+  tombstone.
+- Na Investigação, a raiz é gravada primeiro. Só se ela for aplicada, a equipe e o laudo são
+  apagados e regravados, na mesma transação e com a versão da raiz.
+
+**Por quê.** As versões dos dois bancos são independentes (D3), mas a mensagem carrega a versão
+da origem, que o integrador grava no destino. Assim uma mensagem repetida ou atrasada não
+desfaz uma alteração mais nova. O tombstone impede que um UPDATE atrasado "ressuscite" o que
+foi apagado.
+
+**Custo.** Duas edições simultâneas, uma em cada sistema e com a mesma versão, são decididas
+pela data, e a perdedora é descartada sem aviso ao usuário. Depois de 24 h sem tombstone, uma
+mensagem muito atrasada poderia recriar o registro.
+
+## D15. Uma thread, reprocessamento e `crud-dlq`
+
+**Decisão.** O `Integrador` processa tudo numa única thread: as mensagens do canal e, a cada
+1 s, as operações vencidas da fila de reprocessamento. Cada falha é classificada:
+
+| Tipo | Exemplos | O que acontece |
+|---|---|---|
+| indisponível | banco ocupado (`SQLITE_BUSY`), MongoDB ou Redis fora do ar | novas tentativas sem limite |
+| temporária | chave estrangeira (a referência ainda não chegou), erro desconhecido | até 8 tentativas, depois `crud-dlq` |
+| definitiva | mensagem inválida, `UNIQUE` ou `CHECK` | direto para `crud-dlq` |
+
+As novas tentativas esperam 1 s, 2 s, 4 s e assim por diante, até 60 s. A fila `crud-retry` é
+um ZSET com a mensagem e o horário da próxima tentativa; as tentativas e o último erro ficam em
+dois hashes. A `crud-dlq` é uma lista com a mensagem, o erro, as tentativas e o horário.
+
+**Por quê.** Com uma thread só, duas mensagens da mesma entidade nunca são aplicadas ao mesmo
+tempo, e a ordem do canal é mantida. A operação só sai da fila depois de aplicada, então uma
+queda do integrador no meio não a perde. A observação que chega antes da sua estação é o caso
+típico de falha temporária.
+
+**Custo.** A vazão é limitada a uma operação por vez, mais do que suficiente aqui.
+
+## D16. SQLite usado por dois processos
+
+**Decisão.** O desktop e o integrador abrem o **mesmo arquivo**. O `BancoDeDados` acrescenta à
+URL `busy_timeout=5000`, `transaction_mode=IMMEDIATE` e, em arquivo, `journal_mode=WAL`. O
+arquivo vem de `-Dspd.db` ou da variável `SPD_DB`, que os dois processos leem; os dois
+registram no log o caminho absoluto. O integrador não inicia se o arquivo não existir.
+
+**Por quê.**
+
+- No modo WAL, leitores não bloqueiam o escritor.
+- Com `IMMEDIATE`, cada transação reserva a escrita logo no início, o que evita o impasse entre
+  dois processos que começaram lendo.
+- O `busy_timeout` espera o outro processo terminar, em vez de falhar na hora.
+- Se o integrador criasse um banco novo num caminho errado, a integração "funcionaria" sem
+  nunca chegar à tela. Por isso ele exige o arquivo existente.
+
+**Custo.** A tela não se atualiza sozinha quando o integrador grava: o usuário clica em
+"Recarregar".
+
+## D17. Publicação depois do commit, sem travar quem grava
+
+**Decisão.**
+
+- **Desktop:** o `PublicadorDesktop` ouve os repositórios das cinco raízes e agenda a
+  publicação com `aposConfirmar`. Depois do commit, relê a raiz (e, na Investigação, a equipe e
+  o laudo) e publica uma mensagem por raiz, com o estado final da transação.
+- **API:** o `PublicadorApi` ouve o `AfterSaveEvent` do Spring Data, emitido depois de cada
+  `insert` e `save`. Versão 0 vira CREATE e as demais, UPDATE. O DELETE sai do
+  `ServicoCrud.remover`, que lê o documento antes de apagar.
+- **Nos dois:** o envio é feito pela `PublicacaoEmSegundoPlano`, numa thread própria. A conexão
+  só é aberta no primeiro envio, com 2 s de limite, e comandos são recusados enquanto ela estiver
+  caída. Nenhuma falha chega à tela ou à requisição. `spd.publicar=false` desliga a publicação,
+  e os testes fazem isso.
+
+**Por quê.** Publicar antes do commit espalharia dados de uma transação desfeita. Esperar o
+Redis na thread da tela ou da requisição travaria o usuário quando o Redis estivesse fora do ar.
+
+**Custo.** Com o Redis fora do ar, a operação é perdida: fica gravada só no banco de origem, e
+o log registra o aviso. O mesmo acontece se a aplicação fechar entre o commit e o envio, e
+se o integrador estiver parado: o Pub/Sub do Redis entrega só a quem está inscrito naquele
+momento e não guarda a mensagem. O
+ensaio de 04/12 confirmou: com o Redis parado, a API respondeu em 5 ms e as duas gravações
+ficaram só no MongoDB. Recuperar essa diferença é papel da reconciliação (D18).
+
+## D18. Reconciliação pela chave de versão
+
+**Decisão.** O integrador compara os dois bancos na partida, logo depois de assinar o canal, e
+depois a cada 5 minutos (`SPD_RECONCILIACAO_MINUTOS`; com 0, só na partida). Para cada raiz, o
+`Reconciliador` lê o `id`, a `versao` e o `atualizadoEm` dos dois lados (`LeitorSqlite` e
+`LeitorMongo`) e decide por id:
+
+| Situação | O que faz |
+|---|---|
+| mesma chave nos dois | nada |
+| chaves diferentes | `UPDATE` com o payload do lado de chave maior |
+| só de um lado, sem tombstone (ou com um mais antigo) | `CREATE` no outro lado |
+| só de um lado, com tombstone de chave igual ou maior | `DELETE` no lado onde ainda existe |
+
+As operações passam pelo mesmo `AplicadorDeOperacoes` das mensagens (D14), na thread do
+integrador (D15), e não são publicadas, então não há eco. As gravações seguem a ordem das
+raízes (Pesquisador, Estação, Evento, Observação, Investigação), por causa das chaves
+estrangeiras do SQLite; as remoções vêm depois, na ordem inversa. O payload é montado pelos
+mesmos conversores dos publicadores (`DadosDoDesktop` e `DadosDaApi`).
+
+Uma operação que falha por causa do dado (o mesmo e-mail criado nos dois lados, por exemplo)
+vai para o log e é tentada de novo na rodada seguinte, sem passar pela `crud-dlq`. Se um banco
+ou o Redis estiver fora do ar, a rodada para e o resto fica para a próxima. Os comandos no Redis
+esperam no máximo 5 s, como o MongoDB.
+
+**Por quê.** O Pub/Sub não guarda mensagens (D17): o que foi gravado com o Redis ou o integrador
+fora do ar ficava só no banco de origem. A chave de versão já diz qual lado é o mais novo, e a
+gravação condicional torna a rodada segura mesmo com mensagens chegando ao mesmo tempo: uma
+operação repetida ou atrasada é descartada. O plano de 03/12 previa só um relatório das
+diferenças; aplicar passou a caber porque as regras da D14 já resolvem cada caso.
+
+**Custo.**
+
+- Uma remoção feita com o integrador fora do ar não deixa tombstone, e a reconciliação recria o
+  registro a partir do outro banco. Na dúvida, o dado é preservado. Para remover de vez, basta
+  remover de novo com o integrador no ar.
+- Cada rodada lê as chaves de todos os registros dos dois bancos. É barato no volume deste
+  trabalho, mas cresce com o tamanho das tabelas.
+- Um conflito de valor único (o mesmo e-mail com ids diferentes nos dois lados) não se resolve
+  sozinho: aparece no log a cada rodada até alguém corrigir um dos lados.

@@ -23,12 +23,12 @@ também escreve testes e a documentação da sua parte.
 | Bruno Massahiro Watanabe | `BrunoWatanabe` | integrador (Redis) e infraestrutura: esqueleto, build e CI | modelo de domínio, diagramas UML, documentação consolidada e revisão dos PRs |
 | Isabella | `isadoutor` | API (Spring Boot + MongoDB) | lado API de todas as fatias; documentação da sua parte |
 | Lucas | `lucsgrcia` | aplicação desktop (JavaFX + ORMLite) | tela CRUD genérica e as abas de todas as fatias; documentação da sua parte |
-| Jonatas | ainda sem acesso | testes das fatias Investigação e Evento | — |
-| Pedro | ainda sem acesso | testes das fatias Observação, Estação e Pesquisador | — |
+| Jonatas | `jonatas-kalebe` | testes das fatias Investigação e Evento | — |
+| Pedro | `Pedroalano27` | testes das fatias Observação, Estação e Pesquisador | — |
 
-Jonatas e Pedro ainda não entraram no repositório do GitHub. Por isso as issues deles estão
-sem *assignee* e trazem o nome do responsável no corpo. Elas serão atribuídas quando eles
-aceitarem o convite.
+Até o fechamento da etapa 1, Jonatas e Pedro não tinham entrado na equipe do grupo na
+organização do GitHub. Por isso as issues deles estão sem *assignee* e trazem o nome do
+responsável no corpo, e os PRs de testes deles (#43 e #44) vieram de forks.
 
 ## 3.3 Issues
 
@@ -89,15 +89,18 @@ Lucas, a API com Isabella e os testes com Jonatas ou Pedro:
 
 ## 3.4 Cronograma
 
-| Quando | Entregas |
-|---|---|
-| até 02/12 | tema escolhido; esqueleto e modelo de domínio (#1 a #10) |
-| 03/12 | tela CRUD genérica (#11) |
-| 04/12, 18h | PRs de código das fatias abertos (#12, #19 a #21, #23, #24, #26, #27 e #29); Seções 1 a 5 (#14 a #17) |
-| 05/12, 10h | merge dos PRs de testes (#22, #25, #28 e #30) |
-| 05/12, 12h | código congelado; depois, Seção 6, JavaDoc agregado e verificação do zip (#18) |
-| 05/12 | entrega da etapa 1, com os relatórios individuais (#32) |
-| 10/12 | entrega da etapa 2: publicação nas gravações e integrador completo (#13, #33 a #38) |
+| Planejado | Entregas | Realizado |
+|---|---|---|
+| até 02/12 | tema escolhido; esqueleto e modelo de domínio (#1 a #10) | esqueleto (PR #39) e modelo de domínio (PR #40) na `main` em 03/12 |
+| 03/12 | tela CRUD genérica (#11) | no PR #41, com as telas das fatias |
+| 04/12, 18h | PRs de código das fatias abertos (#12, #19 a #21, #23, #24, #26, #27 e #29); Seções 1 a 5 (#14 a #17) | Seções 1 a 5 na `main` em 05/12; PRs da API (#42) e do desktop (#41) mesclados em 05/12 |
+| 05/12, 10h | merge dos PRs de testes (#22, #25, #28 e #30) | PRs #43 e #44 mesclados em 05/12 |
+| 05/12, 12h | código congelado; depois, Seção 6, JavaDoc agregado e verificação do zip (#18) | código fechado em 05/12, depois do PR #44; Seção 6.4 registrada sobre essa `main` |
+| 05/12 | entrega da etapa 1, com os relatórios individuais (#32) | |
+| 10/12 | entrega da etapa 2: publicação nas gravações e integrador completo (#13, #33 a #38) | publicação e integrador (#13, #33 a #37) no PR #46, mesclado em 05/12; reconciliação (#38) no PR #47, em 07/12 |
+
+Os PRs de código atrasaram em relação ao plano: o código das fatias e os testes entraram na
+`main` no próprio dia da entrega, em PRs revisados e com o CI passando.
 
 ## 3.5 Rastreabilidade para o relatório individual
 

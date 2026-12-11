@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Integrador de entidades: escuta o canal "crud-channel" do Redis (Pub/Sub com Lettuce).
-  Nesta etapa so recebe, valida e registra as operacoes; a aplicacao nos bancos
-  (SQLite <-> MongoDB) entra na etapa 2.
+  Transforma cada operacao e a aplica no banco oposto (SQLite <-> MongoDB), reaproveitando o
+  mapeamento do desktop e da API, com reprocessamento das que falham.
 
   Executar (depois de "mvnw install -DskipTests" na raiz):
       mvnw -pl integrador exec:java
@@ -20,14 +20,57 @@
     <artifactId>spd-integrador</artifactId>
     <name>SPD - Integrador (Redis + Lettuce + Pub/Sub)</name>
 
+    <properties>
+        <!-- Banco SQLite do desktop (BD1) quando nem -Dspd.db nem SPD_DB sao informados -->
+        <spd.db.padrao>${project.basedir}/../desktop/spd-desktop.db</spd.db.padrao>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>br.ufg.inf.spd</groupId>
             <artifactId>spd-comum</artifactId>
         </dependency>
+        <!--
+          Entidades e mapeamento ORMLite do desktop, para gravar no SQLite (BD1) com as mesmas
+          tabelas e conversoes. A interface JavaFX nao entra.
+        -->
+        <dependency>
+            <groupId>br.ufg.inf.spd</groupId>
+            <artifactId>spd-desktop</artifactId>
+            <version>${project.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.openjfx</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <!-- Documentos e mapeamento Spring Data da API, para gravar no MongoDB (BD2) -->
+        <dependency>
+            <groupId>br.ufg.inf.spd</groupId>
+            <artifactId>spd-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
+        </dependency>
+
+        <!-- Testes com a API de verdade (contexto Spring) e um MongoDB em conteiner -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mongodb</artifactId>
+            <scope>test</scope>
         </dependency>
 
         <!-- Testes de integracao com um Redis de verdade em conteiner -->
@@ -45,11 +88,45 @@
 
     <build>
         <plugins>
+            <!--
+              Mesmo ajuste da API: o Mockito (que vem com o spring-boot-starter-test) entra como
+              agente Java na partida dos testes, em vez de se anexar sozinho com aviso do JDK.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Aspas: o caminho do repositorio Maven pode ter espacos (C:\Users\Nome Sobrenome) -->
+                    <argLine>@{argLine} ${jvm.extra.args} "-javaagent:${org.mockito:mockito-core:jar}" -Xshare:off</argLine>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>br.ufg.inf.spd.integrador.Main</mainClass>
+                    <!--
+                      O exec:java roda na pasta de onde o Maven foi chamado (a raiz, pelo executar.ps1).
+                      O padrao absoluto aponta para o mesmo banco que o desktop usa; outro arquivo vem de
+                      -Dspd.db=... ou da variavel SPD_DB (a mesma que o desktop le).
+                    -->
+                    <systemProperties>
+                        <systemProperty>
+                            <key>spd.db.padrao</key>
+                            <value>${spd.db.padrao}</value>
+                        </systemProperty>
+                    </systemProperties>
                 </configuration>
             </plugin>
         </plugins>

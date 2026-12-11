@@ -3,6 +3,8 @@ package br.ufg.inf.spd.api.repositorio;
 import br.ufg.inf.spd.api.modelo.Investigacao;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
+import java.util.List;
+
 /**
  * Repositório de {@link Investigacao}.
  *
@@ -27,4 +29,13 @@ public interface RepositorioInvestigacao extends MongoRepository<Investigacao, S
      * @return verdadeiro se houver ao menos uma
      */
     boolean existsByParticipantesPesquisadorId(String pesquisadorId);
+
+    /**
+     * Investigações de que o pesquisador participa, pelo índice em
+     * {@code participantes.pesquisadorId}.
+     *
+     * @param pesquisadorId UUID do pesquisador
+     * @return lista, possivelmente vazia, das mais recentes para as mais antigas
+     */
+    List<Investigacao> findByParticipantesPesquisadorIdOrderByAbertaEmDesc(String pesquisadorId);
 }

@@ -2,11 +2,15 @@ package br.ufg.inf.spd.comum.redis;
 
 import br.ufg.inf.spd.comum.mensagem.CrudOperation;
 import br.ufg.inf.spd.comum.mensagem.CrudOperationCodec;
+import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.SocketOptions;
+import io.lettuce.core.TimeoutOptions;
 import io.lettuce.core.api.StatefulRedisConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.Objects;
 
 /**
@@ -52,8 +56,30 @@ public class RedisPublisher implements Publisher {
      * @throws io.lettuce.core.RedisConnectionException se o Redis não estiver acessível
      */
     public RedisPublisher(String redisUri, String channel) {
+        this(redisUri, channel, null);
+    }
+
+    /**
+     * Conecta com um tempo máximo para conectar e para cada comando. Com o Redis fora do ar, os
+     * comandos são recusados na hora, em vez de esperarem numa fila até a reconexão: quem
+     * publica fica sabendo da falha em vez de travar.
+     *
+     * @param redisUri endereço do Redis
+     * @param channel  canal onde publicar
+     * @param timeout  tempo máximo para conectar e para cada comando; {@code null} usa os
+     *                 padrões do Lettuce
+     * @throws io.lettuce.core.RedisConnectionException se não conseguir conectar
+     */
+    public RedisPublisher(String redisUri, String channel, Duration timeout) {
         this.channel = Objects.requireNonNull(channel, "channel");
         this.client = RedisClient.create(Objects.requireNonNull(redisUri, "redisUri"));
+        if (timeout != null) {
+            client.setOptions(ClientOptions.builder()
+                    .disconnectedBehavior(ClientOptions.DisconnectedBehavior.REJECT_COMMANDS)
+                    .socketOptions(SocketOptions.builder().connectTimeout(timeout).build())
+                    .timeoutOptions(TimeoutOptions.enabled(timeout))
+                    .build());
+        }
         try {
             this.connection = client.connect();
         } catch (RuntimeException e) {

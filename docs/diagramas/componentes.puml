@@ -16,11 +16,11 @@ actor "Cliente HTTP" as cliente
 package "desktop (JavaFX + ORMLite)" {
   [View\n(FXML)] as view
   [Controller] as controller
-  [Repositorio<T>\n+ OuvintePersistencia] as repositorio
+  [Repositorio<T>\n+ PublicadorDesktop\n(depois do commit)] as repositorio
 }
 
 package "comum" {
-  [RedisPublisher] as publisher
+  [PublicacaoEmSegundoPlano\n+ RedisPublisher] as publisher
   [CrudOperation\n+ CrudOperationCodec] as contrato
 }
 
@@ -28,15 +28,15 @@ queue "Redis\ncanal crud-channel" as redis
 
 package "integrador" {
   [RedisListenerServer] as listener
-  [ProcessadorDeOperacao] as processador
-  [Transformadores\nBD1 <-> BD2] as transformadores
+  [Integrador (thread única)\n+ AplicadorDeOperacoes\n+ Reconciliador] as processador
+  [Transformadores\n+ DestinoSqlite / DestinoMongo\n+ LeitorSqlite / LeitorMongo] as transformadores
 }
 
-queue "Redis\nfilas crud-retry\ne crud-dlq" as retry
+queue "Redis\ncrud-retry, crud-dlq\ne crud-tombstone" as retry
 
 package "api (Spring Boot)" {
   [ControladorCrud<T>\n(REST)] as rest
-  [ServicoCrud<T>] as servico
+  [ServicoCrud<T>\n+ PublicadorApi] as servico
   [MongoRepository<T>\n(Spring Data)] as mongorepo
 }
 
@@ -53,20 +53,20 @@ rest -down-> servico
 servico -down-> mongorepo
 mongorepo -down-> mongodb : driver MongoDB
 
-repositorio .right.> publisher : (etapa 2)
-servico .left.> publisher : (etapa 2)
+repositorio -right-> publisher : publica
+servico -left-> publisher : publica
 publisher .down.> contrato : serializa
 publisher -down-> redis : PUBLISH
 redis -down-> listener : SUBSCRIBE
 listener .up.> contrato : valida
 listener -down-> processador
-processador .left.> retry : reagenda\n(etapa 2)
-processador .down.> transformadores : converte (etapa 2)
-transformadores .left.> sqlite : aplica (etapa 2)
-transformadores .right.> mongodb : aplica (etapa 2)
+processador -left-> retry : reagenda,\ndescarta
+processador -down-> transformadores : converte
+transformadores -left-> sqlite : aplica se\nmais nova
+transformadores -right-> mongodb : aplica se\nmais nova
 
 legend bottom
-  linha cheia: implementado na etapa 1
-  linha tracejada: dependência de contrato ou etapa 2
+  linha cheia: chamada ou gravação
+  linha tracejada: uso do contrato do módulo comum
 endlegend
 @enduml

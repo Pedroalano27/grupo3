@@ -64,6 +64,49 @@
                     <mainClass>${app.mainClass}</mainClass>
                 </configuration>
             </plugin>
+            <!--
+              O logback.xml configura o log do desktop, que roda de target/classes (javafx:run).
+              Fica fora do jar porque o integrador depende deste jar e tem o seu proprio
+              logback.xml: com dois no classpath, o Logback avisa na partida.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>logback.xml</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+          O javafx:run abre outra JVM, que publica no Redis pelo Lettuce: repassa o ajuste de
+          AF_UNIX do perfil windows do POM pai (ver README). Fica num perfil porque uma opcao vazia
+          viraria um argumento vazio para o java nas outras maquinas.
+        -->
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.openjfx</groupId>
+                        <artifactId>javafx-maven-plugin</artifactId>
+                        <configuration>
+                            <options>
+                                <option>${jvm.extra.args}</option>
+                            </options>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
