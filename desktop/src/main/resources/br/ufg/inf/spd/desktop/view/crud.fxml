@@ -9,8 +9,10 @@
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
 
 <!--
   Vista genérica das abas de cadastro (View do MVC). Não declara fx:controller: a tela
@@ -26,16 +28,20 @@
         <SplitPane dividerPositions="0.55">
             <BorderPane>
                 <top>
-                    <HBox spacing="8" alignment="CENTER_LEFT">
+                    <VBox spacing="6">
                         <BorderPane.margin>
                             <Insets bottom="8"/>
                         </BorderPane.margin>
-                        <TextField fx:id="campoBusca" promptText="Buscar nos registros..."
-                                   HBox.hgrow="ALWAYS"/>
-                        <Button text="Limpar" onAction="#limparBusca"/>
-                        <Label fx:id="contagemBusca" text="Nenhum registro"
-                               minWidth="130" style="-fx-text-fill: #616161;"/>
-                    </HBox>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <TextField fx:id="campoBusca" promptText="Buscar nos registros... (Ctrl+F)"
+                                       HBox.hgrow="ALWAYS"/>
+                            <Button text="Limpar" onAction="#limparBusca"/>
+                            <Label fx:id="contagemBusca" text="Nenhum registro"
+                                   minWidth="130" style="-fx-text-fill: #616161;"/>
+                        </HBox>
+                        <!-- Filtros da aba (a subclasse acrescenta os controles; vazia, fica oculta) -->
+                        <FlowPane fx:id="barraFiltros" hgap="8" vgap="6" alignment="CENTER_LEFT"/>
+                    </VBox>
                 </top>
                 <center>
                     <TableView fx:id="tabela"/>
@@ -82,7 +88,9 @@
                 <Insets top="8"/>
             </padding>
             <Button text="Recarregar" onAction="#recarregar"/>
-            <Label fx:id="rotuloStatus" wrapText="true"/>
+            <Label fx:id="rotuloStatus" wrapText="true" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+            <Label text="Ctrl+S salvar · Ctrl+N novo · Ctrl+F buscar · Esc limpar · Delete exclui a linha"
+                   style="-fx-text-fill: #757575; -fx-font-size: 11px;"/>
         </HBox>
     </bottom>
 </BorderPane>

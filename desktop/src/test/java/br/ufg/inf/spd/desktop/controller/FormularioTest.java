@@ -50,4 +50,31 @@ class FormularioTest {
         assertThat(formulario.mensagemErro("codigo").getText()).isEmpty();
         assertThat(formulario.mensagemErro("codigo").isVisible()).isFalse();
     }
+
+    @Test
+    void instantaneoMudaQuandoUmCampoMuda() {
+        Formulario formulario = new Formulario(new GridPane());
+        TextField codigo = formulario.texto("codigo", "Código");
+        String antes = formulario.instantaneo();
+
+        codigo.setText("AT-1");
+
+        assertThat(formulario.instantaneo()).isNotEqualTo(antes);
+        codigo.clear();
+        assertThat(formulario.instantaneo()).isEqualTo(antes);
+    }
+
+    @Test
+    void marcaSoUmCampoSemLimparOsOutros() {
+        Formulario formulario = new Formulario(new GridPane());
+        TextField codigo = formulario.texto("codigo", "Código");
+        TextField nome = formulario.texto("nome", "Nome");
+
+        formulario.marcarErro("codigo", "obrigatório");
+        formulario.marcarErro("nome", "muito longo");
+
+        assertThat(codigo.getStyle()).contains("#c62828");
+        assertThat(nome.getStyle()).contains("#c62828");
+        assertThat(formulario.mensagemErro("nome").getText()).isEqualTo("muito longo");
+    }
 }

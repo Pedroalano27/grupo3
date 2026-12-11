@@ -200,21 +200,54 @@ public final class Formulario {
      */
     public void marcarErros(Map<String, String> erros) {
         limparErros();
-        erros.forEach((campo, mensagem) -> {
-            Node no = campos.get(campo);
-            if (no != null) {
-                no.setStyle(ESTILO_ERRO);
-                if (no instanceof Control controle) {
-                    controle.setTooltip(new Tooltip(mensagem));
-                }
-                Label mensagemErro = mensagensErro.get(campo);
-                if (mensagemErro != null) {
-                    mensagemErro.setText(mensagem);
-                    mensagemErro.setVisible(true);
-                    mensagemErro.setManaged(true);
-                }
-            }
-        });
+        erros.forEach(this::marcarErro);
+    }
+
+    /**
+     * Destaca um só campo, sem mexer nos outros. Serve para avisar assim que o usuário sai do
+     * campo, antes de salvar.
+     *
+     * @param campo    nome do campo na validação
+     * @param mensagem o que está errado
+     */
+    public void marcarErro(String campo, String mensagem) {
+        Node no = campos.get(campo);
+        if (no == null) {
+            return;
+        }
+        no.setStyle(ESTILO_ERRO);
+        if (no instanceof Control controle) {
+            controle.setTooltip(new Tooltip(mensagem));
+        }
+        Label mensagemErro = mensagensErro.get(campo);
+        if (mensagemErro != null) {
+            mensagemErro.setText(mensagem);
+            mensagemErro.setVisible(true);
+            mensagemErro.setManaged(true);
+        }
+    }
+
+    /**
+     * Resumo do conteúdo dos campos, para saber se o usuário mexeu em algo: dois resumos iguais
+     * significam campos iguais.
+     *
+     * @return o conteúdo de todos os campos, em ordem
+     */
+    public String instantaneo() {
+        return campos.values().stream().map(Formulario::valorDe).collect(Collectors.joining("\u0001"));
+    }
+
+    private static String valorDe(Node no) {
+        if (no instanceof javafx.scene.control.TextInputControl texto) {
+            return texto.getText() == null ? "" : texto.getText();
+        }
+        if (no instanceof ComboBox<?> escolha) {
+            return String.valueOf(escolha.getValue());
+        }
+        if (no instanceof CheckBox marca) {
+            return String.valueOf(marca.isSelected());
+        }
+        return "";
     }
 
     /** Tira os destaques de erro. */
