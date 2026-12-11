@@ -1,11 +1,27 @@
 # grupo3 — AstroTrace
 
-> **Tema: AstroTrace**, registro e investigação de meteoros, bólidos e reentradas de
-> detritos espaciais. Estações de câmera e cidadãos enviam observações pela API. No
-> laboratório, pesquisadores agrupam as observações em eventos, abrem investigações e emitem
-> laudos pelo desktop. Modelo de domínio:
-> [diagrama de classes](docs/diagramas/classes-dominio.svg); decisões de modelagem:
-> [docs/decisoes.md](docs/decisoes.md).
+Projeto final do grupo 3 na disciplina Software para Persistência de Dados. Este é o documento
+principal: explica o contexto do projeto, quem fez o quê e como rodar. A documentação
+completa (seções 1 a 6) está em [`docs/`](docs/README.md), e os relatórios individuais em
+[`relatorios-individuais/`](relatorios-individuais).
+
+## Contexto
+
+- **O problema:** um mesmo meteoro, bólido ou reentrada de detrito espacial costuma ser visto
+  por várias pessoas e câmeras. Os relatos chegam de muitos lugares, sem ligação entre si.
+- **O que o AstroTrace faz:**
+  - Estações de câmera e cidadãos enviam as observações pela API.
+  - No laboratório, pesquisadores usam o desktop para agrupar as observações em eventos,
+    investigar cada evento e emitir um laudo que confirma ou descarta o fenômeno.
+- **O desafio de persistência:** as mesmas seis entidades existem em dois bancos de modelos
+  diferentes, um relacional e um de documentos, e ficam iguais por meio de mensagens. As
+  entidades são Pesquisador, Estação, Evento, Observação, Investigação e Laudo.
+- **Onde ver mais:**
+  - [diagrama de classes do domínio](docs/diagramas/classes-dominio.svg);
+  - [decisões de projeto](docs/decisoes.md);
+  - [Seção 1, Introdução](docs/01-introducao.md).
+
+## Como funciona
 
 O sistema mantém as mesmas entidades em dois bancos de dados de modelos diferentes e os
 sincroniza por mensagens:
@@ -23,6 +39,38 @@ No diagrama, o desktop fica à esquerda, a API à direita e a integração pelo 
 Cada gravação confirmada num lado é publicada no Redis, e o integrador a aplica no banco do
 outro lado. As linhas cheias são chamadas e gravações; as tracejadas, o uso do contrato do
 módulo `comum`. Detalhes em [docs/04-modelagem.md](docs/04-modelagem.md).
+
+O integrador:
+
+- só grava se a mensagem for mais nova que o registro do destino;
+- tenta de novo quando o destino falha e manda para a fila `crud-dlq` o que nunca vai dar certo;
+- compara os dois bancos na partida e a cada 5 minutos (reconciliação), para recuperar o que
+  se perdeu com o Redis ou o integrador parado.
+
+## Equipe
+
+| Membro | Usuário GitHub | Parte no projeto |
+|---|---|---|
+| Bruno Massahiro Watanabe | `BrunoWatanabe` | esqueleto e infraestrutura, modelo de domínio, integrador e documentação |
+| Lucas | `lucsgrcia` | aplicação desktop |
+| Isabella | `isadoutor` | API |
+| Jonatas | `jonatas-kalebe` | testes da Investigação e do Evento |
+| Pedro | `Pedroalano27` | testes da Observação, da Estação e do Pesquisador |
+
+- **Divisão de tarefas e issues:** [Seção 3](docs/03-divisao-de-tarefas.md).
+- **Relatórios individuais:** um por membro, citando os próprios commits, em
+  [`relatorios-individuais/`](relatorios-individuais).
+
+## Situação do projeto
+
+| Etapa | Prazo | O que entrou |
+|---|---|---|
+| 1 | 05/12/2026 | seções 1 a 6 da documentação; cadastro das cinco entidades raiz no desktop (SQLite) e na API (MongoDB); 233 testes |
+| 2 | 10/12/2026 | publicação de cada gravação no Redis; integrador completo, com transformadores, gravação condicional por versão, reprocessamento, `crud-dlq` e reconciliação; 318 testes, sem falhas |
+
+Os números de testes e de cobertura de cada entrega estão na
+[Seção 6.4](docs/06-testes.md#64-resultado-atual). Depois da etapa 2, o desktop ganhou busca,
+filtros e validação nos formulários (PR #48).
 
 ## Pré-requisitos
 
@@ -88,7 +136,7 @@ Configuração por variável de ambiente:
 
 O desktop e o integrador precisam abrir o **mesmo arquivo** SQLite. Se trocar o banco com
 `SPD_DB`, defina a variável com o mesmo caminho **absoluto** nos dois terminais (`$env:SPD_DB =
-"C:\dadosstrotrace.db"`). Um caminho relativo apontaria para arquivos diferentes, porque o
+"C:\dados\astrotrace.db"`). Um caminho relativo apontaria para arquivos diferentes, porque o
 desktop roda na pasta `desktop` e o integrador na raiz do projeto. Os dois mostram no log o
 caminho absoluto que abriram. Pela IDE, a opção de VM `-Dspd.db=...` tem prioridade sobre a
 variável.
@@ -162,6 +210,7 @@ operação foi aplicada e se o desktop e o integrador abriram o mesmo arquivo (`
 ├── api/          Spring Boot: ServicoCrud<T>, ControladorCrud<T>, erros RFC 9457, PublicadorApi
 ├── integrador/   Integrador, AplicadorDeOperacoes, transformadores, destinos, reconciliação, crud-retry e crud-dlq
 ├── docs/         relatório (seções 1 a 6), decisões de projeto e diagramas PlantUML
+├── relatorios-individuais/  um relatório por membro, com os próprios commits
 ├── scripts/      configuração do repositório no GitHub (labels e marcos)
 ├── .github/      CI (GitHub Actions) e modelos de issue e pull request
 ├── docker-compose.yml
@@ -179,6 +228,7 @@ operação foi aplicada e se o desktop e o integrador abriram o mesmo arquivo (`
 | 5. Documentação de código | [docs/05-documentacao-de-codigo.md](docs/05-documentacao-de-codigo.md) |
 | 6. Testes unitários | [docs/06-testes.md](docs/06-testes.md) |
 | Decisões de projeto | [docs/decisoes.md](docs/decisoes.md) |
+| Relatórios individuais | [relatorios-individuais/](relatorios-individuais) |
 
 JavaDoc de todos os módulos em uma página: `.\mvnw.cmd -q install -DskipTests` e depois
 `.\mvnw.cmd javadoc:aggregate`. O resultado fica em `target/reports/apidocs/index.html`.
