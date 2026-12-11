@@ -6,6 +6,7 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -23,7 +24,18 @@
 
     <center>
         <SplitPane dividerPositions="0.55">
-            <TableView fx:id="tabela"/>
+            <BorderPane>
+                <top>
+                    <TextField fx:id="campoBusca" promptText="Buscar nos registros...">
+                        <BorderPane.margin>
+                            <Insets bottom="8"/>
+                        </BorderPane.margin>
+                    </TextField>
+                </top>
+                <center>
+                    <TableView fx:id="tabela"/>
+                </center>
+            </BorderPane>
             <BorderPane>
                 <top>
                     <Label fx:id="tituloFormulario" style="-fx-font-size: 14px; -fx-font-weight: bold;">

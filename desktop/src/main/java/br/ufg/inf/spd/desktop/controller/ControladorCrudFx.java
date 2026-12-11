@@ -9,6 +9,10 @@ import br.ufg.inf.spd.desktop.servico.TradutorDeErros;
 import br.ufg.inf.spd.desktop.servico.Validacao;
 import br.ufg.inf.spd.desktop.servico.ValidacaoException;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -16,11 +20,15 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.layout.GridPane;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
 
@@ -52,6 +60,9 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
     protected TableView<T> tabela;
 
     @FXML
+    private TextField campoBusca;
+
+    @FXML
     private GridPane grade;
 
     @FXML
@@ -70,7 +81,11 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
     protected Formulario campos;
 
     private final String nome;
+    private final ObservableList<T> registros = FXCollections.observableArrayList();
+    private final List<Function<T, Object>> valoresBusca = new ArrayList<>();
     private T selecionado;
+    private FilteredList<T> registrosFiltrados;
+    private Label placeholderTabela;
 
     /**
      * Cria o controller.
@@ -86,8 +101,17 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
     @FXML
     private void initialize() {
         campos = new Formulario(grade);
+        registrosFiltrados = new FilteredList<>(registros);
+        SortedList<T> registrosOrdenados = new SortedList<>(registrosFiltrados);
+        registrosOrdenados.comparatorProperty().bind(tabela.comparatorProperty());
+        tabela.setItems(registrosOrdenados);
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        tabela.setPlaceholder(new Label("Nenhum registro."));
+        placeholderTabela = new Label("Nenhum registro.");
+        tabela.setPlaceholder(placeholderTabela);
+        campoBusca.textProperty().addListener((obs, antes, agora) -> {
+            registrosFiltrados.setPredicate(registro -> correspondeBusca(registro, agora, valoresBusca));
+            atualizarPlaceholder();
+        });
         configurarColunas();
         montarFormulario(campos);
         tabela.getSelectionModel().selectedItemProperty().addListener((obs, antes, agora) -> {
@@ -104,7 +128,8 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
         String id = selecionado == null ? null : selecionado.getId();
         try {
             recarregarApoio();
-            tabela.getItems().setAll(servico.listar());
+            registros.setAll(servico.listar());
+            atualizarPlaceholder();
         } catch (RuntimeException e) {
             erro(TradutorDeErros.traduzir(e));
             return;
@@ -238,9 +263,25 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
      * @param valor  valor de cada linha
      */
     protected void coluna(String titulo, Function<T, Object> valor) {
+        valoresBusca.add(valor);
         TableColumn<T, String> coluna = new TableColumn<>(titulo);
         coluna.setCellValueFactory(c -> new ReadOnlyStringWrapper(texto(valor.apply(c.getValue()))));
         tabela.getColumns().add(coluna);
+    }
+
+    static <E> boolean correspondeBusca(E registro, String termo, List<Function<E, Object>> valores) {
+        String consulta = termo == null ? "" : termo.strip().toLowerCase(Locale.ROOT);
+        return consulta.isEmpty() || valores.stream()
+                .map(valor -> texto(valor.apply(registro)).toLowerCase(Locale.ROOT))
+                .anyMatch(valor -> valor.contains(consulta));
+    }
+
+    private void atualizarPlaceholder() {
+        if (registros.isEmpty()) {
+            placeholderTabela.setText("Nenhum registro.");
+        } else if (registrosFiltrados.isEmpty()) {
+            placeholderTabela.setText("Nenhum registro corresponde à busca.");
+        }
     }
 
     /**
@@ -285,10 +326,14 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
     }
 
     private void selecionar(String id) {
-        tabela.getItems().stream().filter(r -> id.equals(r.getId())).findFirst().ifPresentOrElse(
+        registros.stream().filter(r -> id.equals(r.getId())).findFirst().ifPresentOrElse(
                 r -> {
-                    tabela.getSelectionModel().select(r);
-                    tabela.scrollTo(r);
+                    if (registrosFiltrados.contains(r)) {
+                        tabela.getSelectionModel().select(r);
+                        tabela.scrollTo(r);
+                    } else {
+                        tabela.getSelectionModel().clearSelection();
+                    }
                     mostrar(r);
                 },
                 this::novo);
