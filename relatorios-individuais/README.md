@@ -7,7 +7,7 @@ escreve o seu nesta pasta, num arquivo `relatorio-individual-<nome>.md` (issue
 | Membro | Usuário GitHub | Relatório |
 |---|---|---|
 | Bruno Massahiro Watanabe | `BrunoWatanabe` | [Relatório Individual - Bruno](relatorio-individual-bruno.md) |
-| Lucas | `lucsgrcia` | a escrever |
+| Lucas | `lucsgrcia` | [Relatório Individual - Lucas](relatorio-individual-lucas.md) |
 | Isabella | `isadoutor` | a escrever |
 | Jonatas | `jonatas-kalebe` | a escrever |
 | Pedro | `Pedroalano27` | a escrever |
