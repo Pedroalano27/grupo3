@@ -22,6 +22,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.GridPane;
 
 import java.time.Instant;
@@ -61,6 +62,9 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
 
     @FXML
     private TextField campoBusca;
+
+    @FXML
+    private Label contagemBusca;
 
     @FXML
     private GridPane grade;
@@ -111,6 +115,12 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
         campoBusca.textProperty().addListener((obs, antes, agora) -> {
             registrosFiltrados.setPredicate(registro -> correspondeBusca(registro, agora, valoresBusca));
             atualizarPlaceholder();
+        });
+        campoBusca.setOnKeyPressed(evento -> {
+            if (evento.getCode() == KeyCode.ESCAPE) {
+                campoBusca.clear();
+                evento.consume();
+            }
         });
         configurarColunas();
         montarFormulario(campos);
@@ -276,12 +286,32 @@ public abstract class ControladorCrudFx<T extends EntidadeBase> {
                 .anyMatch(valor -> valor.contains(consulta));
     }
 
+    static String formatarContagemBusca(int total, int encontrados, String termo) {
+        if (total == 0) {
+            return "Nenhum registro";
+        }
+        if (termo == null || termo.isBlank()) {
+            return "Todos os " + total + " registros";
+        }
+        return encontrados + " de " + total + " registros";
+    }
+
+    @FXML
+    void limparBusca() {
+        campoBusca.clear();
+        campoBusca.requestFocus();
+    }
+
     private void atualizarPlaceholder() {
         if (registros.isEmpty()) {
             placeholderTabela.setText("Nenhum registro.");
         } else if (registrosFiltrados.isEmpty()) {
             placeholderTabela.setText("Nenhum registro corresponde à busca.");
+        } else {
+            placeholderTabela.setText("Nenhum registro.");
         }
+        contagemBusca.setText(formatarContagemBusca(
+                registros.size(), registrosFiltrados.size(), campoBusca.getText()));
     }
 
     /**

@@ -24,4 +24,11 @@ class ControladorCrudFxTest {
     void buscaVaziaMantemTodosOsRegistros() {
         assertThat(ControladorCrudFx.correspondeBusca("cam-01", "   ", List.of())).isTrue();
     }
+
+    @Test
+    void formataContagemDaBusca() {
+        assertThat(ControladorCrudFx.formatarContagemBusca(0, 0, "")).isEqualTo("Nenhum registro");
+        assertThat(ControladorCrudFx.formatarContagemBusca(15, 15, "")).isEqualTo("Todos os 15 registros");
+        assertThat(ControladorCrudFx.formatarContagemBusca(15, 3, "cam")).isEqualTo("3 de 15 registros");
+    }
 }
