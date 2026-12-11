@@ -23,10 +23,12 @@ jobs:
           java-version: "17"
           cache: maven
 
+      # Os testes do desktop iniciam o JavaFX, que precisa de um display (virtual, via xvfb)
       - name: mvnw verify
         run: |
           chmod +x mvnw
-          ./mvnw -B -ntp verify
+          sudo apt-get install -y xvfb
+          xvfb-run -a ./mvnw -B -ntp verify
 
       # Falha se algum JavaDoc tiver erro (link quebrado, HTML invalido, @param errado)
       - name: JavaDoc

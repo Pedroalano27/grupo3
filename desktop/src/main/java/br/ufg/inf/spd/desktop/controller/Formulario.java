@@ -11,6 +11,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.util.HashMap;
@@ -36,6 +37,7 @@ public final class Formulario {
 
     private final GridPane grade;
     private final Map<String, Node> campos = new LinkedHashMap<>();
+    private final Map<String, Label> mensagensErro = new LinkedHashMap<>();
     private final Map<String, String> rotulos = new HashMap<>();
     private int linha;
 
@@ -131,7 +133,9 @@ public final class Formulario {
         controle.setId(ID + campo);
         rotulos.put(campo, rotulo);
         campos.put(campo, controle);
-        grade.add(controle, 1, linha++);
+        VBox container = adicionarMensagemErro(campo, controle);
+        grade.add(container, 1, linha++);
+        GridPane.setHgrow(container, Priority.ALWAYS);
         return controle;
     }
 
@@ -162,8 +166,31 @@ public final class Formulario {
         Label etiqueta = new Label(rotulo + ":");
         etiqueta.setMinWidth(Label.USE_PREF_SIZE);
         grade.add(etiqueta, 0, linha);
-        grade.add(no, 1, linha++);
+        VBox container = adicionarMensagemErro(campo, no);
+        grade.add(container, 1, linha++);
         GridPane.setHgrow(no, Priority.ALWAYS);
+        GridPane.setHgrow(container, Priority.ALWAYS);
+    }
+
+    private VBox adicionarMensagemErro(String campo, Node controle) {
+        Label mensagem = new Label();
+        mensagem.setStyle("-fx-text-fill: #c62828; -fx-font-size: 11px;");
+        mensagem.setWrapText(true);
+        mensagem.setVisible(false);
+        mensagem.setManaged(false);
+        mensagensErro.put(campo, mensagem);
+
+        VBox container = new VBox(3, controle, mensagem);
+        container.setMaxWidth(Double.MAX_VALUE);
+
+        if (controle instanceof javafx.scene.control.TextInputControl texto) {
+            texto.textProperty().addListener((observado, antes, agora) -> limparErro(campo));
+        } else if (controle instanceof ComboBox<?> escolha) {
+            escolha.valueProperty().addListener((observado, antes, agora) -> limparErro(campo));
+        } else if (controle instanceof CheckBox marca) {
+            marca.selectedProperty().addListener((observado, antes, agora) -> limparErro(campo));
+        }
+        return container;
     }
 
     /**
@@ -173,15 +200,54 @@ public final class Formulario {
      */
     public void marcarErros(Map<String, String> erros) {
         limparErros();
-        erros.forEach((campo, mensagem) -> {
-            Node no = campos.get(campo);
-            if (no != null) {
-                no.setStyle(ESTILO_ERRO);
-                if (no instanceof Control controle) {
-                    controle.setTooltip(new Tooltip(mensagem));
-                }
-            }
-        });
+        erros.forEach(this::marcarErro);
+    }
+
+    /**
+     * Destaca um só campo, sem mexer nos outros. Serve para avisar assim que o usuário sai do
+     * campo, antes de salvar.
+     *
+     * @param campo    nome do campo na validação
+     * @param mensagem o que está errado
+     */
+    public void marcarErro(String campo, String mensagem) {
+        Node no = campos.get(campo);
+        if (no == null) {
+            return;
+        }
+        no.setStyle(ESTILO_ERRO);
+        if (no instanceof Control controle) {
+            controle.setTooltip(new Tooltip(mensagem));
+        }
+        Label mensagemErro = mensagensErro.get(campo);
+        if (mensagemErro != null) {
+            mensagemErro.setText(mensagem);
+            mensagemErro.setVisible(true);
+            mensagemErro.setManaged(true);
+        }
+    }
+
+    /**
+     * Resumo do conteúdo dos campos, para saber se o usuário mexeu em algo: dois resumos iguais
+     * significam campos iguais.
+     *
+     * @return o conteúdo de todos os campos, em ordem
+     */
+    public String instantaneo() {
+        return campos.values().stream().map(Formulario::valorDe).collect(Collectors.joining("\u0001"));
+    }
+
+    private static String valorDe(Node no) {
+        if (no instanceof javafx.scene.control.TextInputControl texto) {
+            return texto.getText() == null ? "" : texto.getText();
+        }
+        if (no instanceof ComboBox<?> escolha) {
+            return String.valueOf(escolha.getValue());
+        }
+        if (no instanceof CheckBox marca) {
+            return String.valueOf(marca.isSelected());
+        }
+        return "";
     }
 
     /** Tira os destaques de erro. */
@@ -192,6 +258,31 @@ public final class Formulario {
                 controle.setTooltip(null);
             }
         });
+        mensagensErro.values().forEach(mensagem -> {
+            mensagem.setText("");
+            mensagem.setVisible(false);
+            mensagem.setManaged(false);
+        });
+    }
+
+    private void limparErro(String campo) {
+        Node no = campos.get(campo);
+        if (no != null) {
+            no.setStyle(null);
+            if (no instanceof Control controle) {
+                controle.setTooltip(null);
+            }
+        }
+        Label mensagem = mensagensErro.get(campo);
+        if (mensagem != null) {
+            mensagem.setText("");
+            mensagem.setVisible(false);
+            mensagem.setManaged(false);
+        }
+    }
+
+    Label mensagemErro(String campo) {
+        return mensagensErro.get(campo);
     }
 
     /**
