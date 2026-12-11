@@ -34,6 +34,11 @@ Princípios:
 
 - Resultados: `<módulo>/target/surefire-reports/`
 - Cobertura: `<módulo>/target/site/jacoco/index.html` (gerado na fase `test`)
+- **Os testes do desktop que usam JavaFX precisam de uma tela** (`FormularioTest` e
+  `EventoControllerFxTest`). No Windows e no macOS basta rodar. Num Linux sem interface gráfica,
+  como o runner do GitHub, falham com `Unable to open DISPLAY`; por isso o CI roda o Maven sob
+  `xvfb-run -a` (display virtual), e localmente se faz o mesmo:
+  `xvfb-run -a ./mvnw -pl desktop -am test`.
 
 ## 6.3 Testes existentes
 
@@ -62,6 +67,11 @@ Princípios:
 | `PublicadorDesktopTest` | cadastro fora de transação publica na hora, com origem BD1 e o estado gravado; investigação com equipe e laudo gera uma mensagem só, com o agregado inteiro; transação desfeita não publica; exclusão publica `DELETE` com a chave de versão do último estado; observação de câmera leva os ids da estação e do evento |
 | `AppTest` | arquivo do banco escolhido por `-Dspd.db`, depois `SPD_DB`, depois o padrão (sem abrir a janela) |
 | `EsquemaDominioTest` | as 7 tabelas e os índices extras; `inicializar` repetido; tabela filha sem a mãe falha ("no such table"); `NOT NULL`, `UNIQUE` e `CHECK` escritos no `columnDefinition` (e-mail, latitude, período e posição do evento, campos por tipo e URL da observação, confiança e laudo único, participação repetida, segundo LÍDER); `RESTRICT` entre agregados; `CASCADE` da investigação para laudo e participações |
+| `FormularioTest` | mensagem ao lado do campo com erro, borda vermelha e dica; erro some ao corrigir; marcar um campo sem limpar os outros; resumo do conteúdo dos campos, usado para saber se há alterações não salvas |
+| `ControladorCrudFxTest` | busca sem diferenciar maiúsculas em todas as colunas; contador de resultados; ordenação pelo valor (datas em ordem cronológica, números em ordem numérica, vazios primeiro) |
+| `MascarasTest` | decimal com vírgula e sem zeros sobrando; data sem hora ou sem segundos completada; texto inválido ou incompleto mantido; aviso de coordenada fora da faixa e de fim anterior ao início |
+| `EventoControllerTest` | filtro de eventos por classificação, situação e período; dia do início no fuso local; período aberto de um lado; evento sem início |
+| `EventoControllerFxTest` | carrega o `crud.fxml` real com banco em memória: tabela começa pelos eventos mais recentes e mostra as sete colunas; filtro de situação reduz a tabela; trocar de linha ou clicar em Novo com alterações pergunta antes de descartar, e só uma vez |
 
 ### api
 
@@ -194,7 +204,8 @@ classe exercitada pelos testes de outro módulo aparece como não coberta no seu
   no módulo `integrador`, e as enumerações do domínio (pacote `dominio`) são usadas pelos testes
   do desktop e da API.
 - **desktop:** as telas (`App`, `Launcher` e o pacote `controller`) dependem do toolkit gráfico
-  do JavaFX e não têm teste automatizado. Elas só leem o formulário e chamam os serviços; as
+  do JavaFX e, nesta etapa, não tinham teste automatizado (hoje o `Formulario`, a base das abas
+  e a aba de eventos têm; veja a tabela do desktop em 6.3). Elas só leem o formulário e chamam os serviços; as
   regras, a tradução de erros e a transação do agregado estão nos serviços, que têm 86% de
   cobertura. As telas foram conferidas abrindo o aplicativo com dados de exemplo: listagem
   de cada aba, erro de validação e e-mail repetido em Pesquisadores, edição de estação, troca de
