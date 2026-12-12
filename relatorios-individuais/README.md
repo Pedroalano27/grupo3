@@ -10,7 +10,7 @@ escreve o seu nesta pasta, num arquivo `relatorio-individual-<nome>.md` (issue
 | Lucas | `lucsgrcia` | [Relatório Individual - Lucas](relatorio-individual-lucas.md) |
 | Isabella Machado Doutor | `isadoutor` | [Relatório Individual - Isabella](relatorio-individual-isabella.md) |
 | Jonatas | `jonatas-kalebe` | a escrever |
-| Pedro | `Pedroalano27` | a escrever |
+| Pedro Alano Vieira da Silva Portela | `Pedroalano27` | [Relatório Individual - Pedro](relatorio-individual-pedro.md) |
 
 ## O que cada relatório traz
 
